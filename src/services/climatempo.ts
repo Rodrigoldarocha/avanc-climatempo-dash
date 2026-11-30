@@ -1,5 +1,4 @@
-// Climatempo API Service — all calls go through the secure backend proxy.
-// Tokens never reach the browser.
+// Weather service — dados da Open-Meteo (gratuita, sem chave).
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { getLocationByCode } from "@/data/locations";
 
@@ -286,53 +285,107 @@ class ClimatempoHttpClient {
     if (!Number.isInteger(code) || code <= 0 || code > 9_999_999) {
       throw new ApiConfigError("Código de localidade inválido");
     }
+    return this.openMeteoRequest(endpoint, code, params?.fromDate);
+  }
 
-    // Fallback direto quando Supabase não configurado (tokens locais).
-    if (!isSupabaseConfigured) {
-      return this.directRequest(endpoint, code, params?.fromDate);
-    }
+  // ---- Open-Meteo (gratuita, sem chave) ----
+  private static wmo(code: number, isDay = true): { icon: string; text: string } {
+    const n = isDay ? "" : "n";
+    if (code === 0) return { icon: "1" + n, text: "Céu limpo" };
+    if (code <= 2) return { icon: "2" + n, text: "Parcialmente nublado" };
+    if (code === 3) return { icon: "3" + n, text: "Nublado" };
+    if (code <= 48) return { icon: "9", text: "Nevoeiro" };
+    if (code <= 57) return { icon: "4" + n, text: "Garoa" };
+    if (code <= 67 || (code >= 80 && code <= 82)) return { icon: "5" + n, text: "Chuva" };
+    if (code <= 77 || code === 85 || code === 86) return { icon: "8", text: "Neve" };
+    return { icon: "6" + n, text: "Tempestade" };
+  }
 
-    // Proxy é a rota preferida, mas se a edge function não estiver deployada
-    // (ex.: preview do Lovable) ou o Supabase estiver fora do ar, cai para a
-    // chamada direta com os tokens VITE antes de reportar indisponibilidade.
-    const fallbackDirect = () => this.directRequest(endpoint, code, params?.fromDate);
+  private static dir(deg: number): string {
+    const d = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
+    return d[Math.round(((deg ?? 0) % 360) / 45) % 8];
+  }
 
-    let result: { data: unknown; error: unknown };
+  private static async omFetch(url: string, endpoint: ProxyEndpoint): Promise<any> {
+    let res: Response;
     try {
-      result = await supabase.functions.invoke("climatempo-proxy", {
-        body: { endpoint, locationCode: code, fromDate: params?.fromDate },
-      });
-    } catch (_invokeError) {
-      return fallbackDirect();
+      res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    } catch (e) {
+      const name = (e as Error)?.name;
+      if (name === "TimeoutError" || name === "AbortError") throw new ApiTimeoutError("Tempo de resposta esgotado", endpoint);
+      throw new ApiNetworkError("Falha de conexão com o provedor de clima", endpoint);
+    }
+    if (res.status === 429) throw new ApiRateLimitError("Limite de consultas atingido. Tente mais tarde.", endpoint);
+    if (!res.ok) {
+      throw new ApiUpstreamError(
+        res.status >= 500 ? "O serviço de clima está fora do ar no momento. Tente novamente em alguns minutos." : "Erro do provedor de clima",
+        endpoint, res.status);
+    }
+    try { return await res.json(); } catch { throw new ApiInvalidResponseError("O provedor retornou dados ilegíveis", endpoint); }
+  }
+
+  private static async openMeteoRequest(endpoint: ProxyEndpoint, code: number, fromDate?: string): Promise<any> {
+    const loc = getLocationByCode(code);
+    if (!loc) throw new ApiConfigError("Localidade não encontrada", endpoint);
+    const base = { id: code, name: loc.city, state: loc.state, country: "BR" };
+    const q = `latitude=${loc.latitude}&longitude=${loc.longitude}&timezone=America%2FSao_Paulo&wind_speed_unit=kmh`;
+    const F = "https://api.open-meteo.com/v1/forecast?";
+    const pad = (v: number) => `${v}`.padStart(2, "0");
+    const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+    if (endpoint === "current") {
+      const j = await this.omFetch(`${F}${q}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m`, endpoint);
+      const c = j?.current;
+      if (!c) throw new ApiInvalidResponseError("Estrutura de dados inesperada do provedor", endpoint);
+      const w = this.wmo(c.weather_code, c.is_day === 1);
+      return { ...base, data: {
+        temperature: c.temperature_2m, humidity: c.relative_humidity_2m, sensation: c.apparent_temperature,
+        pressure: c.surface_pressure, wind_velocity: c.wind_speed_10m, wind_direction: this.dir(c.wind_direction_10m),
+        condition: w.text, icon: w.icon, date: String(c.time).replace("T", " ") + ":00" } };
     }
 
-    const { data, error } = result;
-    if (error) {
-      return fallbackDirect();
+    if (endpoint === "hours72") {
+      const j = await this.omFetch(`${F}${q}&forecast_hours=72&hourly=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day`, endpoint);
+      const h = j?.hourly;
+      if (!h?.time) throw new ApiInvalidResponseError("Estrutura de dados inesperada do provedor", endpoint);
+      return { ...base, data: h.time.map((t: string, i: number) => {
+        const w = this.wmo(h.weather_code[i], h.is_day[i] === 1);
+        const date = t.replace("T", " ") + ":00";
+        return { date, date_br: `${br(t)} ${t.slice(11, 16)}`, hour: `${t.slice(11, 13)}h`,
+          temp: h.temperature_2m[i], humidity: h.relative_humidity_2m[i], rain: h.precipitation[i],
+          wind_direction: this.dir(h.wind_direction_10m[i]), wind_velocity: h.wind_speed_10m[i],
+          condition: w.text, icon: w.icon,
+          temperature: { temperature: h.temperature_2m[i] } };
+      }) };
     }
 
-    if (data && typeof data === "object" && "error" in data) {
-      const kind = (data as any).error;
-      const status = Number((data as any).status) || undefined;
-      const message = (data as any).message ?? "Falha ao consultar a API de clima";
-      if (status === 429) throw new ApiRateLimitError(message, endpoint);
-      if (kind === "network" || kind === "config") return fallbackDirect();
-      if (kind === "upstream") {
-        const friendly =
-          status && status >= 500
-            ? "O servidor da Climatempo está fora do ar no momento. Tente novamente em alguns minutos."
-            : String(message).replace(/<[^>]*>/g, "").trim().slice(0, 160) || "Erro do provedor";
-        throw new ApiUpstreamError(friendly, endpoint, status);
-      }
-      throw new ApiConfigError(message, endpoint);
+    if (endpoint === "days15") {
+      const j = await this.omFetch(`${F}${q}&forecast_days=15&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,relative_humidity_2m_max,relative_humidity_2m_min,sunrise,sunset`, endpoint);
+      const d = j?.daily;
+      if (!d?.time) throw new ApiInvalidResponseError("Estrutura de dados inesperada do provedor", endpoint);
+      return { ...base, data: d.time.map((t: string, i: number) => {
+        const w = this.wmo(d.weather_code[i]);
+        return { date: t, date_br: br(t),
+          text_icon: { icon: { day: w.icon, night: w.icon.replace(/n?$/, "n") }, text: { pt: w.text } },
+          temperature: { min: d.temperature_2m_min[i], max: d.temperature_2m_max[i] },
+          rain: { probability: d.precipitation_probability_max[i] ?? 0, precipitation: d.precipitation_sum[i] ?? 0 },
+          wind: { velocity_min: 0, velocity_max: d.wind_speed_10m_max[i], direction: this.dir(d.wind_direction_10m_dominant[i]) },
+          humidity: { min: d.relative_humidity_2m_min[i], max: d.relative_humidity_2m_max[i] },
+          sun: { sunrise: String(d.sunrise[i]).slice(11, 16), sunset: String(d.sunset[i]).slice(11, 16) } };
+      }) };
     }
 
-    if (!data || typeof data !== "object") {
-      throw new ApiInvalidResponseError("Resposta vazia do serviço de clima", endpoint);
-    }
-
-    return data;
-
+    // history: arquivo histórico gratuito (até ~2 dias atrás)
+    const end = new Date(Date.now() - 2 * 86400000);
+    const endIso = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
+    let start = fromDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate) ? fromDate : endIso;
+    if (start > endIso) start = endIso;
+    const j = await this.omFetch(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${start}&end_date=${endIso}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,relative_humidity_2m_min`, endpoint);
+    const d = j?.daily;
+    if (!d?.time) throw new ApiInvalidResponseError("Estrutura de dados inesperada do provedor", endpoint);
+    return { ...base, data: d.time.map((t: string, i: number) => ({ date: t,
+      temperature_min: d.temperature_2m_min[i], temperature_max: d.temperature_2m_max[i], rain: d.precipitation_sum[i] ?? 0,
+      humidity_min: d.relative_humidity_2m_min[i], humidity_max: d.relative_humidity_2m_max[i] })) };
   }
 
   // Último recurso: o build do Lovable nem sempre injeta o `.env` do repo.

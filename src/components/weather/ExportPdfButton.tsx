@@ -425,7 +425,7 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
 
         pdf.setFontSize(6);
         pdf.setTextColor(mediumGray);
-        pdf.text("Dados: API Climatempo", margin, footerY);
+        pdf.text("Dados: Open-Meteo", margin, footerY);
         pdf.text("Grupo Avanço • Previsão do Tempo", pageWidth / 2, footerY, { align: "center" });
         pdf.text(`Página ${i} de ${totalPages}`, pageWidth - margin, footerY, { align: "right" });
       }

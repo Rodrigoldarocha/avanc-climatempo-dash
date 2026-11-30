@@ -136,6 +136,9 @@ export const buildAlertsForLocation = async (location: Location): Promise<Weathe
 
   const hourBlocks = (hourly.data ?? []).flatMap((d: any) => {
     const date = d?.date;
+    if (!d?.hour_to_hour && typeof d?.rain === "number" && typeof date === "string") {
+      return [{ date: date.slice(0, 10), hour: date.slice(11, 16), rain: d.rain }];
+    }
     const hours = d?.hour_to_hour ?? [];
     if (!date || !Array.isArray(hours)) return [];
     return hours.map((h: any) => ({ date, hour: h?.hour, rain: h?.rain }));

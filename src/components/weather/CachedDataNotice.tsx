@@ -18,7 +18,7 @@ export const CachedDataNotice = ({ data }: { data: unknown }) => {
     >
       <History className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
       <span>
-        Climatempo indisponível — exibindo a última previsão salva, atualizada em{" "}
+        Serviço de clima indisponível — exibindo a última previsão salva, atualizada em{" "}
         <strong className="text-foreground">{when}</strong>.
       </span>
     </div>

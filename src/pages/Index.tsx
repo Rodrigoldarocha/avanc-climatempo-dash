@@ -317,7 +317,7 @@ const Index = () => {
               {" • "}
               <Link to="/politica-de-privacidade" className="hover:text-primary">Privacidade</Link>
               {" • "}
-              <a href="https://www.climatempo.com.br" target="_blank" rel="noreferrer" className="hover:text-primary">Climatempo</a>
+              <a href="https://open-meteo.com" target="_blank" rel="noreferrer" className="hover:text-primary">Open-Meteo</a>
               {" • "}
               <a href="https://www.grupoavanco.com.br" target="_blank" rel="noreferrer" className="hover:text-primary">Grupo Avanço</a>
               {" • "}{new Date().getFullYear()}
