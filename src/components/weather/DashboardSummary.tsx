@@ -168,21 +168,16 @@ export const DashboardSummary = ({ onOpenAlerts, onLocationSelect }: DashboardSu
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="metric-card h-24 flex flex-col justify-between p-3">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-primary" />
-            <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Locais</span>
-          </div>
-          <div>
-            <div className="text-3xl font-bold tracking-[-0.05em]">{locations.length}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">{states.length} estados</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="metric-card flex items-center gap-3 p-3">
+          <MapPin className="h-5 w-5 text-primary shrink-0" />
+          <div className="min-w-0">
+            <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Locais</div>
+            <div className="text-sm font-semibold truncate">{locations.length} locais · {states.length} estados</div>
           </div>
         </div>
-      </div>
-
-      {stats?.hottest && stats?.coldest && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {stats?.hottest && stats?.coldest && (
+        <>
           <div className="metric-card flex items-center gap-3 p-3">
             <TrendingUp className="h-5 w-5 text-weather-hot shrink-0" />
             <div className="min-w-0">
@@ -201,8 +196,9 @@ export const DashboardSummary = ({ onOpenAlerts, onLocationSelect }: DashboardSu
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </>
+        )}
+      </div>
 
       {/* Alert Distribution Chart */}
       {alertsByState.length > 0 && (

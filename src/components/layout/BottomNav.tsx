@@ -28,9 +28,9 @@ export const BottomNav = ({ activeTab, onTabChange, alertCount = 0 }: BottomNavP
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                 "relative flex min-w-0 flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-full transition-all duration-200 touch-target",
+                 "relative flex min-w-0 flex-col items-center justify-center gap-0.5 flex-1 h-14 mx-1 rounded-2xl transition-all duration-200 touch-target",
                 isActive
-                  ? "bg-primary/15 text-primary scale-105"
+                  ? "bg-primary/15 text-primary"
                   : "text-secondary-foreground/60 hover:text-primary"
               )}
               aria-label={tab.label}
