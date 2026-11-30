@@ -6,7 +6,7 @@ const faqItems = [
   {
     question: "Como funciona o painel meteorológico?",
     answer:
-      "O painel reúne as principais informações de tempo em um só lugar: clima atual, previsões por hora e por 15 dias, além de alertas meteorológicos e locais monitorados.",
+      "O painel reúne as principais informações de tempo em um só lugar: clima atual, previsão horária de 72h, previsão diária de 15 dias, histórico climático de 6 meses, alertas meteorológicos e locais monitorados.",
   },
   {
     question: "Quais cidades estão disponíveis?",

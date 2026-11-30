@@ -1,5 +1,5 @@
 import { AlertTriangle, RefreshCw, Clock } from "lucide-react";
-import { describeApiError, type ApiEndpoint } from "@/services/climatempo";
+import { describeApiError, type ApiEndpoint } from "@/services/openmeteo";
 import { Button } from "@/components/ui/button";
 
 interface ApiErrorStateProps {

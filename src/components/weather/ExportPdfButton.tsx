@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FileDown, Loader2, Check } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentWeather, get15DayForecast, get72HourForecast } from "@/services/climatempo";
+import { getCurrentWeather, get15DayForecast, get72HourForecast } from "@/services/openmeteo";
 import type { Location } from "@/data/locations";
 import jsPDF from "jspdf";
 import { toast } from "@/hooks/use-toast";
@@ -19,7 +19,7 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
   const { data: currentData } = useQuery({
     queryKey: ["currentWeather", location.climaTempoCod],
     queryFn: () => getCurrentWeather(location.climaTempoCod),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
 
   const { data: dailyData } = useQuery({
@@ -31,7 +31,7 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
   const { data: hourlyData } = useQuery({
     queryKey: ["hourlyForecast", location.climaTempoCod],
     queryFn: () => get72HourForecast(location.climaTempoCod),
-    staleTime: 30 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
 
   const drawRoundedRect = (pdf: jsPDF, x: number, y: number, w: number, h: number, r: number, fill?: string, stroke?: string) => {
@@ -48,7 +48,9 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
       "2n": "Parcialmente Nublado",
       "2r": "Pancadas de Chuva",
       "3": "Nublado",
+      "3n": "Nublado",
       "4": "Chuva",
+      "4n": "Chuva",
       "4r": "Chuva Forte",
       "4t": "Tempestade",
       "5": "Chuva Leve",
@@ -221,7 +223,7 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
       if (hourlyData?.data && Array.isArray(hourlyData.data)) {
         allHours = hourlyData.data.slice(0, 12).map((item: any) => {
           const date = item.date || "";
-          const hourMatch = date.match(/(\d{2}):\d{2}:\d{2}$/);
+          const hourMatch = date.match(/(?:T| )(\d{2}):\d{2}/);
           const hour = hourMatch ? `${hourMatch[1]}h` : "";
           return {
             hour,
@@ -335,7 +337,7 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
           else if (index === 1) dateLabel = "Amanhã";
           else {
             try {
-              const date = new Date(day.date);
+              const date = new Date(`${day.date}T12:00:00`);
               const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
               dateLabel = `${weekdays[date.getDay()]}, ${date.getDate().toString().padStart(2, "0")}/${(date.getMonth() + 1).toString().padStart(2, "0")}`;
             } catch {
@@ -425,7 +427,7 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
 
         pdf.setFontSize(6);
         pdf.setTextColor(mediumGray);
-        pdf.text("Dados: API Climatempo", margin, footerY);
+        pdf.text("Dados: Open-Meteo", margin, footerY);
         pdf.text("Grupo Avanço • Previsão do Tempo", pageWidth / 2, footerY, { align: "center" });
         pdf.text(`Página ${i} de ${totalPages}`, pageWidth - margin, footerY, { align: "right" });
       }

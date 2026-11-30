@@ -3,7 +3,7 @@ import { useApiHealth } from "@/hooks/useApiStatus";
 import { cn } from "@/lib/utils";
 
 /**
- * Mostra o status online/offline do backend por endpoint (clima atual e 72h)
+ * Mostra o status online/offline do provedor por endpoint (clima atual e 72h)
  * com botão de verificação manual.
  */
 export const ApiStatusIndicator = ({ compact = false }: { compact?: boolean }) => {

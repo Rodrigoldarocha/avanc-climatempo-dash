@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { locations, getAllStates } from "@/data/locations";
-import { getCurrentWeather } from "@/services/climatempo";
+import { getCurrentWeather } from "@/services/openmeteo";
 import { useAlertCount } from "@/hooks/useAlertCount";
 import { useAlerts } from "@/hooks/useAlerts";
 import { useApiStatus } from "@/hooks/useApiStatus";
@@ -44,7 +44,7 @@ export const DashboardSummary = ({ onOpenAlerts, onLocationSelect }: DashboardSu
     queries: sampleLocations.map((loc) => ({
       queryKey: ["currentWeather", loc.climaTempoCod],
       queryFn: () => getCurrentWeather(loc.climaTempoCod),
-      staleTime: 5 * 60 * 1000,
+      staleTime: 60 * 60 * 1000,
       retry: 1,
     })),
   });

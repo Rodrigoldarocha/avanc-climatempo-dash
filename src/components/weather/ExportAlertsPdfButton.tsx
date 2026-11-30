@@ -192,7 +192,7 @@ export const ExportAlertsPdfButton = ({
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(5);
         pdf.setTextColor(mediumGray);
-        pdf.text("Dados: API Climatempo", margin, footerY);
+        pdf.text("Dados: INMET", margin, footerY);
         pdf.text("Grupo Avanço • Sistema de Monitoramento", pageWidth / 2, footerY, { align: "center" });
         pdf.text("www.grupoavanco.com.br", pageWidth - margin, footerY, { align: "right" });
       };

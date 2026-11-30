@@ -1,6 +1,6 @@
 import { CachedDataNotice } from "./CachedDataNotice";
 import { useQuery } from "@tanstack/react-query";
-import { get72HourForecast, ApiInvalidResponseError } from "@/services/climatempo";
+import { get72HourForecast, ApiInvalidResponseError } from "@/services/openmeteo";
 import { ApiErrorState } from "./ApiErrorState";
 import { WeatherIcon } from "./WeatherIcon";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,7 +19,7 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
     queryKey: ["hourlyForecast", location.climaTempoCod],
     queryFn: () => get72HourForecast(location.climaTempoCod),
     retry: 2,
-    staleTime: 30 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
 
   if (isLoading) {
@@ -45,8 +45,8 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
         const date = String(item.date || "");
         const dateBr = String(item.date_br || "");
         // Extract hour from date string like "2026-01-19 14:00:00"
-        const hourMatch = date.match(/(\d{2}):\d{2}:\d{2}$/);
-        const hour = hourMatch ? `${hourMatch[1]}h` : "";
+        const hourMatch = date.match(/(?:T| )(\d{2}):\d{2}/);
+        const hour = String(item.hour || (hourMatch ? `${hourMatch[1]}h` : ""));
         
         // Handle rain which can be object or number
         let rainValue = 0;
@@ -123,7 +123,7 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
   // Group hours by day for the summary
   const hoursByDay: Record<string, typeof allHours> = {};
   allHours.forEach((hour) => {
-    const dayKey = hour.date.split(" ")[0];
+    const dayKey = hour.date.split(/[ T]/)[0];
     if (!hoursByDay[dayKey]) hoursByDay[dayKey] = [];
     hoursByDay[dayKey].push(hour);
   });
@@ -158,7 +158,7 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
               )}
             >
               <span className="data-label text-[11px] text-muted-foreground">
-                {hour.hour || `${index}h`}
+                {hour.hour ? (hour.hour.includes("h") ? hour.hour : `${hour.hour.slice(0, 2)}h`) : `${index}h`}
               </span>
               <span className="font-display font-semibold text-lg tabular-nums">
                 {Math.round(hour.temp)}°

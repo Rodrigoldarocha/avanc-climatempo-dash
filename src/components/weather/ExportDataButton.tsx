@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentWeather, get15DayForecast, get72HourForecast } from "@/services/climatempo";
+import { getCurrentWeather, get15DayForecast, get72HourForecast } from "@/services/openmeteo";
 import type { Location } from "@/data/locations";
 import { toast } from "@/hooks/use-toast";
 
@@ -25,7 +25,7 @@ export const ExportDataButton = ({ location }: ExportDataButtonProps) => {
   const { data: currentData } = useQuery({
     queryKey: ["currentWeather", location.climaTempoCod],
     queryFn: () => getCurrentWeather(location.climaTempoCod),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
 
   const { data: dailyData } = useQuery({
@@ -37,7 +37,7 @@ export const ExportDataButton = ({ location }: ExportDataButtonProps) => {
   const { data: hourlyData } = useQuery({
     queryKey: ["hourlyForecast", location.climaTempoCod],
     queryFn: () => get72HourForecast(location.climaTempoCod),
-    staleTime: 30 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
 
   const buildCurrentRows = () => {

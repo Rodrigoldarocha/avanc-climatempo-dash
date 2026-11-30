@@ -1,6 +1,6 @@
 import { CachedDataNotice } from "./CachedDataNotice";
 import { useQuery } from "@tanstack/react-query";
-import { getHistoricalData, ApiInvalidResponseError, type ApiError } from "@/services/climatempo";
+import { getHistoricalData, ApiInvalidResponseError, type ApiError, type HistoricalData } from "@/services/openmeteo";
 import { ApiErrorState } from "@/components/weather/ApiErrorState";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,7 +64,7 @@ export const HistoricalChart = ({ location }: HistoricalChartProps) => {
   }
 
 
-  const chartData = (data.data ?? []).map((day: any) => {
+  const chartData = (data.data ?? []).map((day: HistoricalData["data"][number]) => {
     const rainValue = typeof day.rain === 'object' && day.rain !== null 
       ? Number((day.rain as { precipitation?: number }).precipitation ?? 0)
       : Number(day.rain ?? 0);

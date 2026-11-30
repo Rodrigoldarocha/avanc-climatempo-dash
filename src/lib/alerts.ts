@@ -1,6 +1,11 @@
 import { parseISO } from "date-fns";
 import type { Location } from "@/data/locations";
-import { get15DayForecast, get72HourForecast } from "@/services/climatempo";
+import {
+  get15DayForecast,
+  get72HourForecast,
+  type DailyForecast,
+  type HourlyForecast,
+} from "@/services/openmeteo";
 
 export const RAIN_MM_H_THRESHOLD = 20;
 export const RAIN_PROB_THRESHOLD = 70;
@@ -84,8 +89,10 @@ export const buildAlertsForLocation = async (location: Location): Promise<Weathe
     get15DayForecast(location.climaTempoCod),
     get72HourForecast(location.climaTempoCod),
   ]);
-  const daily: any = dailyRes.status === "fulfilled" ? dailyRes.value : { data: [] };
-  const hourly: any = hourlyRes.status === "fulfilled" ? hourlyRes.value : { data: [] };
+  const daily: Pick<DailyForecast, "data"> =
+    dailyRes.status === "fulfilled" ? dailyRes.value : { data: [] };
+  const hourly: Pick<HourlyForecast, "data"> =
+    hourlyRes.status === "fulfilled" ? hourlyRes.value : { data: [] };
 
   const now = new Date();
   // Daily entries are dated at midnight, so today's alerts must not be discarded
@@ -97,7 +104,7 @@ export const buildAlertsForLocation = async (location: Location): Promise<Weathe
   const byKey = new Map<string, WeatherAlert>();
 
   const dailyDays = (daily.data ?? []).slice(0, DAYS_WINDOW);
-  dailyDays.forEach((d: any, i: number) => {
+  dailyDays.forEach((d, i) => {
     const prob = d?.rain?.probability;
     if (typeof prob !== "number") return;
     if (prob <= RAIN_PROB_THRESHOLD) return;
@@ -134,14 +141,13 @@ export const buildAlertsForLocation = async (location: Location): Promise<Weathe
     });
   });
 
-  const hourBlocks = (hourly.data ?? []).flatMap((d: any) => {
-    const date = d?.date;
-    const hours = d?.hour_to_hour ?? [];
-    if (!date || !Array.isArray(hours)) return [];
-    return hours.map((h: any) => ({ date, hour: h?.hour, rain: h?.rain }));
-  });
+  const hourBlocks = (hourly.data ?? []).map((entry) => ({
+    date: entry.date,
+    hour: entry.hour?.replace(/h$/, ""),
+    rain: entry.rain,
+  }));
 
-  hourBlocks.forEach((h: any) => {
+  hourBlocks.forEach((h) => {
     const mmh = h?.rain;
     if (typeof mmh !== "number") return;
     if (mmh <= RAIN_MM_H_THRESHOLD) return;

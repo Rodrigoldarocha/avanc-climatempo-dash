@@ -1,6 +1,6 @@
 import { CachedDataNotice } from "./CachedDataNotice";
 import { useQuery } from "@tanstack/react-query";
-import { get15DayForecast } from "@/services/climatempo";
+import { get15DayForecast } from "@/services/openmeteo";
 import { WeatherIcon } from "./WeatherIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar, Droplets, Wind, AlertCircle } from "lucide-react";

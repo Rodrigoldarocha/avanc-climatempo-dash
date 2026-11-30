@@ -4,7 +4,7 @@ import {
   getCurrentWeather,
   describeApiError,
   type ApiEndpoint,
-} from "@/services/climatempo";
+} from "@/services/openmeteo";
 
 // Localidade validada no contrato da API e também presente na lista monitorada.
 const HEALTH_CHECK_LOCATION_CODE = 3427;

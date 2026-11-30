@@ -30,7 +30,7 @@ const sizeClasses = {
 export const WeatherIcon = ({ condition, size = "md", className }: WeatherIconProps) => {
   const iconClass = cn(sizeClasses[size], className);
   
-  // Map Climatempo icon codes to Lucide icons
+  // Map normalized weather condition codes to Lucide icons
   const getIcon = () => {
     const code = condition?.toLowerCase() || "";
     

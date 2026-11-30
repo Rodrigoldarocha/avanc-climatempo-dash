@@ -20,7 +20,7 @@ A aplicação centraliza clima atual, previsões, alertas meteorológicos, hist�
 * 📅 Previsão diária de até 15 dias
 * 🚨 Alertas meteorológicos do INMET
 * 📈 Histórico climático
-* 🗺️ Mapa interativo com as localidades
+* 🗺️ Localização das unidades monitoradas
 * 🔎 Filtros por estado e cidade
 * 📤 Exportação para Excel e PDF
 * 🌓 Tema claro e escuro
@@ -39,16 +39,14 @@ A aplicação centraliza clima atual, previsões, alertas meteorológicos, hist�
 * **shadcn/ui**
 * **TanStack Query**
 * **Recharts**
-* **Leaflet**
 * **date-fns**
 * **jsPDF**
 * **SheetJS (XLSX)**
 
 ### APIs
 
-* **Climatempo API** — dados meteorológicos
+* **Open-Meteo API** — dados meteorológicos (gratuita, sem chave)
 * **INMET** — alertas meteorológicos
-* **OpenStreetMap** — mapas
 
 ---
 
@@ -66,7 +64,7 @@ src/
 ├── hooks/
 ├── pages/
 ├── services/
-│   └── climatempo.ts
+│   └── openmeteo.ts
 ├── lib/
 ├── App.tsx
 └── main.tsx
@@ -80,7 +78,6 @@ src/
 
 * Node.js 18+
 * npm ou Bun
-* Token da API Climatempo
 
 ### Configuração
 
@@ -92,14 +89,13 @@ npm install
 cp .env.example .env
 ```
 
-Configure o `.env`:
+O Open-Meteo **não exige chave de API**. O arquivo `.env` só precisa de
+variáveis do Supabase caso você use autenticação:
 
 ```env
-VITE_CLIMATEMPO_FORECAST_TOKEN=seu_token
-VITE_CLIMATEMPO_HISTORY_TOKEN=seu_token
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sua_chave_publica
 ```
-
-> ⚠️ Variáveis `VITE_*` ficam disponíveis no frontend. Para produção, credenciais que precisam ser privadas devem ser protegidas por um backend/proxy.
 
 ---
 
@@ -168,9 +164,8 @@ Não versionar arquivos `.env` ou credenciais no Git.
 
 Utilize `.env.example` para documentar as variáveis necessárias.
 
-Para ambientes de produção, recomenda-se utilizar um **backend/API proxy** para proteger tokens e controlar as requisições à API meteorológica.
-
-> 🔒 Este projeto já inclui uma **Supabase Edge Function** (`supabase/functions/climatempo-proxy/`) que atua como proxy server-side, mantendo os tokens da Climatempo fora do frontend.
+O Open-Meteo é consultado diretamente pelo frontend, sem tokens nem proxy. Nenhuma
+credencial meteorológica precisa ser protegida.
 
 ---
 
@@ -186,9 +181,11 @@ Para ambientes de produção, recomenda-se utilizar um **backend/API proxy** par
 **Projeto:** Clima Dashboard
 **Período:** 2024–2026
 
-Dados meteorológicos: **Climatempo**
+Dados meteorológicos: **Open-Meteo** (licença CC BY 4.0 para uso não comercial)
 Alertas: **INMET**
-Mapas: **OpenStreetMap + Leaflet**
+
+> ℹ️ O plano gratuito do Open-Meteo é destinado a uso não comercial. Para uso
+> comercial, consulte os [planos do Open-Meteo](https://open-meteo.com/en/pricing).
 
 ---
 

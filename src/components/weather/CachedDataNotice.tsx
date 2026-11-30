@@ -1,5 +1,5 @@
 import { History } from "lucide-react";
-import { getCachedAt } from "@/services/climatempo";
+import { getCachedAt } from "@/services/openmeteo";
 
 /** Aviso exibido quando o cartão mostra a última previsão salva (API indisponível). */
 export const CachedDataNotice = ({ data }: { data: unknown }) => {
@@ -18,7 +18,7 @@ export const CachedDataNotice = ({ data }: { data: unknown }) => {
     >
       <History className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
       <span>
-        Climatempo indisponível — exibindo a última previsão salva, atualizada em{" "}
+        Open-Meteo indisponível — exibindo a última previsão salva, atualizada em{" "}
         <strong className="text-foreground">{when}</strong>.
       </span>
     </div>

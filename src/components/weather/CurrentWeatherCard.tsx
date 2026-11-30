@@ -6,7 +6,7 @@ import {
   formatTemperature,
   ApiInvalidResponseError,
   type ApiError,
-} from "@/services/climatempo";
+} from "@/services/openmeteo";
 import { WeatherIcon } from "./WeatherIcon";
 import { ApiErrorState } from "./ApiErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +21,7 @@ export const CurrentWeatherCard = ({ location }: CurrentWeatherCardProps) => {
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["currentWeather", location.climaTempoCod],
     queryFn: () => getCurrentWeather(location.climaTempoCod),
-    refetchInterval: 5 * 60 * 1000,
+    refetchInterval: 60 * 60 * 1000,
     retry: (attempt, err) => (err as ApiError)?.retryable !== false && attempt < 2,
   });
 

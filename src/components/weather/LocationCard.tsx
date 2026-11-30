@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentWeather } from "@/services/climatempo";
+import { getCurrentWeather } from "@/services/openmeteo";
 import { WeatherIcon } from "./WeatherIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Location } from "@/data/locations";
@@ -47,9 +47,9 @@ export const LocationCard = ({ location, onClick, isSelected, index = 0 }: Locat
   const { data, isLoading, error } = useQuery({
     queryKey: ["currentWeather", location.climaTempoCod],
     queryFn: () => getCurrentWeather(location.climaTempoCod),
-    refetchInterval: 5 * 60 * 1000,
+    refetchInterval: 60 * 60 * 1000,
     retry: 1,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
 
   const weather = data?.data;

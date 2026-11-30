@@ -64,7 +64,7 @@ export function MobileMenu({ onRefresh }: MobileMenuProps) {
                   : "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.6)]"
               )}
             />
-            <span>{isOnline ? "API Climatempo Online" : "API Offline"}</span>
+            <span>{isOnline ? "Open-Meteo Online" : "API Offline"}</span>
           </div>
 
           <div className="border-t border-border/30" />
