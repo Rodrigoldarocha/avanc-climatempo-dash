@@ -4,46 +4,15 @@ import { WeatherIcon } from "./WeatherIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Location } from "@/data/locations";
 import { cn } from "@/lib/utils";
-import { Droplets, Wind } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Droplets, MapPin, Wind } from "lucide-react";
 
 interface LocationCardProps {
   location: Location;
   onClick: () => void;
   isSelected?: boolean;
-  index?: number;
 }
 
-/** Returns a subtle gradient class based on temperature */
-function getTempGradient(temp: number): string {
-  if (temp >= 35) return "from-orange-500/15 to-red-500/10";
-  if (temp >= 30) return "from-orange-400/12 to-amber-400/8";
-  if (temp >= 25) return "from-amber-300/10 to-yellow-300/6";
-  if (temp >= 20) return "from-emerald-300/8 to-teal-300/5";
-  if (temp >= 15) return "from-sky-300/10 to-blue-300/8";
-  return "from-blue-400/12 to-indigo-400/10";
-}
-
-/** Animated counter hook */
-function useCountUp(target: number, duration = 600) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    let start = 0;
-    const startTime = performance.now();
-    const step = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      // ease-out
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(start + (target - start) * eased));
-      if (progress < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, [target, duration]);
-  return value;
-}
-
-export const LocationCard = ({ location, onClick, isSelected, index = 0 }: LocationCardProps) => {
+export const LocationCard = ({ location, onClick, isSelected }: LocationCardProps) => {
   const { data, isLoading, error } = useQuery({
     queryKey: ["currentWeather", location.climaTempoCod],
     queryFn: () => getCurrentWeather(location.climaTempoCod),
@@ -53,18 +22,13 @@ export const LocationCard = ({ location, onClick, isSelected, index = 0 }: Locat
   });
 
   const weather = data?.data;
-  const hasError = error || !weather;
-  const temp = weather?.temperature ?? 0;
-  const animatedTemp = useCountUp(hasError ? 0 : Math.round(temp));
+  const hasError = Boolean(error) || !weather;
 
   if (isLoading) {
     return (
-      <div
-        className="glass-card p-3"
-        style={{ animationDelay: `${index * 50}ms` }}
-      >
+      <div className="surface p-4">
         <div className="space-y-2">
-          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-3.5 w-24" />
           <Skeleton className="h-8 w-16" />
           <Skeleton className="h-3 w-full" />
         </div>
@@ -74,49 +38,56 @@ export const LocationCard = ({ location, onClick, isSelected, index = 0 }: Locat
 
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-current={isSelected ? "true" : undefined}
       className={cn(
-        "glass-card w-full h-[140px] min-h-[140px] rounded-[20px] p-4 text-left transition-all duration-200 group relative overflow-hidden",
-        "hover:-translate-y-0.5 hover:border-primary/30 active:scale-[0.98]",
-        isSelected
-          ? "border-primary/60 ring-1 ring-primary/30"
-          : "border-white/5"
+        "surface surface-interactive flex w-full flex-col gap-3 p-4 text-left",
+        isSelected && "ring-1 ring-primary/60",
       )}
-      style={{
-        animation: `fade-in 0.4s ease-out ${index * 40}ms both`,
-        backgroundImage: !hasError ? getTempGradient(temp) : undefined,
-      }}
     >
-      <div className="flex items-start justify-between gap-3 mb-3">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-sm font-bold leading-tight truncate uppercase">{location.city}</h3>
-          <p className="text-[11px] text-muted-foreground/70 truncate">{location.state}</p>
+          <h3 className="truncate text-sm font-semibold leading-tight">{location.city}</h3>
+          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+            {location.state}
+          </p>
         </div>
-        <span className="data-label text-[10px] rounded-full border border-white/5 bg-white/5 px-2 py-1 text-muted-foreground shrink-0">
-          {weather?.condition ?? "—"}
-        </span>
+        {!hasError && weather && <WeatherIcon condition={weather.icon} size="sm" />}
       </div>
 
       {!hasError && weather ? (
-        <div className="relative z-10 flex items-end justify-between">
-          <div>
-            <p className="data-label text-[10px] text-muted-foreground mb-0.5">Temp.</p>
-            <span className="temperature-display text-3xl leading-none">{animatedTemp}°</span>
+        <>
+          <div className="flex items-baseline gap-1.5">
+            <span className="temp-hero text-3xl text-foreground">
+              {Math.round(weather.temperature)}
+            </span>
+            <span className="text-sm text-muted-foreground">°C</span>
+            <span className="ml-auto truncate text-xs text-muted-foreground">
+              {weather.condition}
+            </span>
           </div>
-          <div className="text-right">
-            <p className="data-label text-[10px] text-muted-foreground mb-0.5">Sensação</p>
-            <span className="temperature-display text-3xl leading-none">{Math.round(weather.sensation)}°</span>
-          </div>
-        </div>
-      ) : (
-        <div className="flex h-full items-center justify-center">
-          <span className="text-sm text-muted-foreground/70">Dados indisponíveis</span>
-        </div>
-      )}
 
-      {!hasError && weather && (
-        <div className="absolute -right-5 -bottom-5 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
-          <WeatherIcon condition={weather.icon} size="lg" />
+          <dl className="grid grid-cols-2 gap-2 border-t border-border pt-2.5 text-xs">
+            <div className="flex items-center gap-1.5">
+              <Droplets className="h-3.5 w-3.5 shrink-0 text-data-rain" aria-hidden="true" />
+              <dt className="sr-only">Umidade</dt>
+              <dd className="numeric text-muted-foreground">{Math.round(weather.humidity)}%</dd>
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+              <Wind className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <dt className="sr-only">Vento</dt>
+              <dd className="numeric text-muted-foreground">
+                {Math.round(weather.wind_velocity)} km/h
+              </dd>
+            </div>
+          </dl>
+        </>
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+          <span>Leitura indisponível</span>
+          <span className="data-label">offline</span>
         </div>
       )}
     </button>

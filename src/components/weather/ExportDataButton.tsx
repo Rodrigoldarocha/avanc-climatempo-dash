@@ -57,35 +57,48 @@ export const ExportDataButton = ({ location }: ExportDataButtonProps) => {
 
   const buildHourlyRows = () => {
     if (!hourlyData?.data || !Array.isArray(hourlyData.data)) return [];
-    return hourlyData.data.map((item: any) => ({
-      "Data/Hora": item.date || "",
-      "Temperatura (°C)": item.temperature?.temperature ?? item.temp ?? "",
-      "Umidade (%)": item.humidity ?? "",
-      "Chuva (mm)": item.rain?.precipitation ?? (typeof item.rain === "number" ? item.rain : ""),
-      "Vento (km/h)": item.wind_velocity ?? "",
-      "Direção Vento": item.wind_direction ?? "",
-      "Condição": item.condition ?? "",
-    }));
+    return hourlyData.data.map((raw: unknown) => {
+      const item = (raw ?? {}) as Record<string, unknown>;
+      const temperature = item.temperature as { temperature?: number } | undefined;
+      const rain = item.rain as { precipitation?: number } | number | undefined;
+      return {
+        "Data/Hora": item.date || "",
+        "Temperatura (°C)": temperature?.temperature ?? item.temp ?? "",
+        "Umidade (%)": item.humidity ?? "",
+        "Chuva (mm)": typeof rain === "object" && rain !== null ? rain.precipitation ?? "" : rain ?? "",
+        "Vento (km/h)": item.wind_velocity ?? "",
+        "Direção Vento": item.wind_direction ?? "",
+        "Condição": item.condition ?? "",
+      };
+    });
   };
 
   const buildDailyRows = () => {
     const days = Array.isArray(dailyData?.data) ? dailyData.data : [];
-    return days.map((d: any) => ({
-      "Data": d.date || "",
-      "Mín (°C)": d.temperature?.min ?? "",
-      "Máx (°C)": d.temperature?.max ?? "",
-      "Prob. Chuva (%)": d.rain?.probability ?? "",
-      "Precipitação (mm)": d.rain?.precipitation ?? "",
-      "Vento Mín (km/h)": d.wind?.velocity_min ?? "",
-      "Vento Máx (km/h)": d.wind?.velocity_max ?? "",
-      "Umidade Mín (%)": d.humidity?.min ?? "",
-      "Umidade Máx (%)": d.humidity?.max ?? "",
-      "Nascer do Sol": d.sun?.sunrise ?? "",
-      "Pôr do Sol": d.sun?.sunset ?? "",
-    }));
+    return days.map((raw: unknown) => {
+      const d = (raw ?? {}) as Record<string, unknown>;
+      const temperature = d.temperature as { min?: number; max?: number } | undefined;
+      const rain = d.rain as { probability?: number; precipitation?: number } | undefined;
+      const wind = d.wind as { velocity_min?: number; velocity_max?: number } | undefined;
+      const humidity = d.humidity as { min?: number; max?: number } | undefined;
+      const sun = d.sun as { sunrise?: string; sunset?: string } | undefined;
+      return {
+        "Data": d.date || "",
+        "Mín (°C)": temperature?.min ?? "",
+        "Máx (°C)": temperature?.max ?? "",
+        "Prob. Chuva (%)": rain?.probability ?? "",
+        "Precipitação (mm)": rain?.precipitation ?? "",
+        "Vento Mín (km/h)": wind?.velocity_min ?? "",
+        "Vento Máx (km/h)": wind?.velocity_max ?? "",
+        "Umidade Mín (%)": humidity?.min ?? "",
+        "Umidade Máx (%)": humidity?.max ?? "",
+        "Nascer do Sol": sun?.sunrise ?? "",
+        "Pôr do Sol": sun?.sunset ?? "",
+      };
+    });
   };
 
-  const downloadCSV = (rows: Record<string, any>[], filename: string) => {
+  const downloadCSV = (rows: Record<string, unknown>[], filename: string) => {
     if (rows.length === 0) {
       toast({ title: "Sem dados", description: "Nenhum dado disponível para exportar.", variant: "destructive" });
       return;
@@ -139,7 +152,7 @@ export const ExportDataButton = ({ location }: ExportDataButtonProps) => {
     URL.revokeObjectURL(url);
   };
 
-  const rowsToCsv = (rows: Record<string, any>[], sectionTitle: string) => {
+  const rowsToCsv = (rows: Record<string, unknown>[], sectionTitle: string) => {
     const headers = Object.keys(rows[0]);
     return [
       `--- ${sectionTitle} ---`,

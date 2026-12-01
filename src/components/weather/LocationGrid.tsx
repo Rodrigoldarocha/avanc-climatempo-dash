@@ -2,9 +2,9 @@ import { useState, useMemo } from "react";
 import { locations, getAllStates, type Location } from "@/data/locations";
 import { LocationCard } from "./LocationCard";
 import { LocationFilter } from "./LocationFilter";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Thermometer, RefreshCw } from "lucide-react";
+import { EmptyState, Pill, SectionHeader, Surface, Toolbar } from "@/components/ui/surface";
+import { MapPin, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQueryClient, useIsFetching } from "@tanstack/react-query";
 
@@ -18,89 +18,99 @@ export const LocationGrid = ({ onLocationSelect, selectedLocation }: LocationGri
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const isFetching = useIsFetching({ queryKey: ["currentWeather"] });
-  
+
   const states = getAllStates();
-  
-  // Real refetch: the spinner is driven by the actual network state, not a timer
-  const handleRefresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["currentWeather"] });
+  const isCurrentlyFetching = isFetching > 0;
+
+  const handleRefresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["currentWeather"] });
   };
-  
+
   const filteredLocations = useMemo(() => {
     return locations.filter((loc) => {
-      const matchesSearch = !searchQuery || 
+      const matchesSearch =
+        !searchQuery ||
         loc.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
         loc.state.toLowerCase().includes(searchQuery.toLowerCase());
-      
+
       const matchesState = !selectedState || loc.state === selectedState;
-      
+
       return matchesSearch && matchesState;
     });
   }, [searchQuery, selectedState]);
 
-  const locationsByState = useMemo(() => {
-    const grouped: Record<string, Location[]> = {};
-    filteredLocations.forEach((loc) => {
-      if (!grouped[loc.state]) grouped[loc.state] = [];
-      grouped[loc.state].push(loc);
-    });
-    return grouped;
-  }, [filteredLocations]);
-
-  const isCurrentlyFetching = isFetching > 0;
-
   return (
     <div className="space-y-4">
-      <div className="glass-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-2xl font-semibold tracking-tight">Locais</h2>
-            <p className="mt-1 text-sm text-muted-foreground max-w-lg">
-              Busque, filtre e acesse rapidamente as estações monitoradas.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-2xl border border-border/20 bg-background/10 px-3 py-1 text-xs text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {locations.length} locais
-            </span>
+      <SectionHeader
+        level={1}
+        eyebrow="Rede monitorada"
+        title="Locais"
+        description={`${locations.length} estações em ${states.length} estados. Selecione um local para abrir o detalhe.`}
+        actions={
+          <>
+            <Pill>{filteredLocations.length} exibidos</Pill>
             <Button
               variant="outline"
               size="sm"
               onClick={handleRefresh}
               disabled={isCurrentlyFetching}
-              className="h-8 gap-1.5 text-xs"
+              className="gap-1.5"
             >
-              <RefreshCw className={cn("h-3.5 w-3.5", isCurrentlyFetching && "animate-spin")} />
-              <span>{isCurrentlyFetching ? "Atualizando" : "Atualizar"}</span>
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", isCurrentlyFetching && "animate-spin")}
+                aria-hidden="true"
+              />
+              {isCurrentlyFetching ? "Atualizando" : "Atualizar"}
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      <Surface className="p-4">
         <LocationFilter
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           selectedState={selectedState}
           onStateChange={setSelectedState}
         />
-      </div>
+        <Toolbar className="mt-3 border-t-0 pt-0">
+          <p className="text-xs text-muted-foreground">
+            {selectedState ? `Estado: ${selectedState}` : "Todos os estados"}
+          </p>
+          {(searchQuery || selectedState) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedState(null);
+              }}
+              className="justify-self-start text-xs"
+            >
+              Limpar filtros
+            </Button>
+          )}
+        </Toolbar>
+      </Surface>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-        {filteredLocations.map((location, i) => (
-          <LocationCard
-            key={location.climaTempoCod}
-            location={location}
-            onClick={() => onLocationSelect(location)}
-            isSelected={selectedLocation?.climaTempoCod === location.climaTempoCod}
-            index={i}
+      {filteredLocations.length === 0 ? (
+        <Surface>
+          <EmptyState
+            icon={MapPin}
+            title="Nenhum local encontrado"
+            description="Ajuste a busca ou o filtro de estado para ver outras estações."
           />
-        ))}
-      </div>
-
-      {filteredLocations.length === 0 && (
-        <div className="text-center py-8">
-          <MapPin className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-          <p className="text-sm text-muted-foreground">Nenhuma localidade encontrada</p>
+        </Surface>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filteredLocations.map((location) => (
+            <LocationCard
+              key={location.climaTempoCod}
+              location={location}
+              onClick={() => onLocationSelect(location)}
+              isSelected={selectedLocation?.climaTempoCod === location.climaTempoCod}
+            />
+          ))}
         </div>
       )}
     </div>

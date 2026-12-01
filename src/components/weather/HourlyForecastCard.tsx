@@ -5,7 +5,7 @@ import { ApiErrorState } from "./ApiErrorState";
 import { WeatherIcon } from "./WeatherIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Clock, Droplets, AlertCircle, RefreshCw } from "lucide-react";
+import { Clock, Droplets, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Location } from "@/data/locations";
@@ -13,6 +13,93 @@ import type { Location } from "@/data/locations";
 interface HourlyForecastCardProps {
   location: Location;
 }
+
+type HourEntry = {
+  date: string;
+  date_br: string;
+  hour: string;
+  temp: number;
+  humidity: number;
+  rain: number;
+  wind_direction: string;
+  wind_velocity: number;
+};
+
+const asNumber = (value: unknown, fallback = 0): number => {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+};
+
+const asString = (value: unknown, fallback = ""): string =>
+  typeof value === "string" ? value : fallback;
+
+const parseHours = (payload: unknown): HourEntry[] => {
+  const data = payload as { data?: unknown } | undefined;
+  if (!data?.data) return [];
+
+  const entries: HourEntry[] = [];
+
+  if (Array.isArray(data.data)) {
+    for (const raw of data.data) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const item = raw as Record<string, unknown>;
+      const date = asString(item.date);
+      const hourMatch = date.match(/(?:T| )(\d{2}):\d{2}/);
+
+      const rainRaw = item.rain as Record<string, unknown> | number | undefined;
+      const rain =
+        typeof rainRaw === "object" && rainRaw !== null
+          ? asNumber(rainRaw.precipitation)
+          : asNumber(rainRaw);
+
+      const humidityRaw = item.humidity as Record<string, unknown> | number | undefined;
+      const humidity =
+        typeof humidityRaw === "object" && humidityRaw !== null
+          ? asNumber(humidityRaw.humidity)
+          : asNumber(humidityRaw);
+
+      const tempRaw = item.temperature as Record<string, unknown> | number | undefined;
+      const temp =
+        typeof tempRaw === "object" && tempRaw !== null
+          ? asNumber(tempRaw.temperature)
+          : asNumber(tempRaw ?? item.temp);
+
+      const windRaw = item.wind as Record<string, unknown> | undefined;
+
+      entries.push({
+        date,
+        date_br: asString(item.date_br),
+        hour: asString(item.hour) || (hourMatch ? `${hourMatch[1]}h` : ""),
+        temp,
+        humidity,
+        rain,
+        wind_direction: asString(windRaw?.direction ?? item.wind_direction),
+        wind_velocity: asNumber(windRaw?.velocity ?? item.wind_velocity),
+      });
+    }
+    return entries;
+  }
+
+  const obj = data.data as Record<string, unknown>;
+  if (Array.isArray(obj.hour_to_hour)) {
+    for (const raw of obj.hour_to_hour) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const hour = raw as Record<string, unknown>;
+      entries.push({
+        date: asString(obj.date),
+        date_br: asString(obj.date_br),
+        hour: asString(hour.hour),
+        temp: asNumber(hour.temp),
+        humidity: asNumber(hour.humidity),
+        rain: asNumber(hour.rain),
+        wind_direction: asString(hour.wind_direction),
+        wind_velocity: asNumber(hour.wind_velocity),
+      });
+    }
+  }
+
+  return entries;
+};
 
 export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
   const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } = useQuery({
@@ -26,86 +113,17 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
     return <HourlyForecastSkeleton />;
   }
 
-  // Parse the API response - it can come in different formats
-  let allHours: Array<{
-    date: string;
-    date_br: string;
-    hour: string;
-    temp: number;
-    humidity: number;
-    rain: number;
-    wind_direction: string;
-    wind_velocity: number;
-  }> = [];
-
-  try {
-    if (data?.data && Array.isArray(data.data)) {
-      // New format: flat array with nested objects
-      allHours = data.data.map((item: any) => {
-        const date = String(item.date || "");
-        const dateBr = String(item.date_br || "");
-        // Extract hour from date string like "2026-01-19 14:00:00"
-        const hourMatch = date.match(/(?:T| )(\d{2}):\d{2}/);
-        const hour = String(item.hour || (hourMatch ? `${hourMatch[1]}h` : ""));
-        
-        // Handle rain which can be object or number
-        let rainValue = 0;
-        if (typeof item.rain === 'object' && item.rain !== null) {
-          rainValue = Number(item.rain.precipitation ?? 0);
-        } else if (typeof item.rain === 'number') {
-          rainValue = item.rain;
-        }
-        
-        // Handle humidity which can be object or number
-        let humidityValue = 0;
-        if (typeof item.humidity === 'object' && item.humidity !== null) {
-          humidityValue = Number(item.humidity.humidity ?? 0);
-        } else if (typeof item.humidity === 'number') {
-          humidityValue = item.humidity;
-        }
-        
-        return {
-          date,
-          date_br: dateBr,
-          hour,
-          temp: Number(item.temperature?.temperature ?? item.temp ?? 0),
-          humidity: humidityValue,
-          rain: rainValue,
-          wind_direction: String(item.wind?.direction ?? item.wind_direction ?? ""),
-          wind_velocity: Number(item.wind?.velocity ?? item.wind_velocity ?? 0),
-        };
-      });
-    } else if (data?.data && typeof data.data === 'object') {
-      // Old format: object with hour_to_hour array
-      const dataObj = data.data as Record<string, any>;
-      if (Array.isArray(dataObj.hour_to_hour)) {
-        allHours = dataObj.hour_to_hour.map((hour: any) => ({
-          date: String(dataObj.date || ""),
-          date_br: String(dataObj.date_br || ""),
-          hour: String(hour.hour || ""),
-          temp: Number(hour.temp ?? 0),
-          humidity: Number(hour.humidity ?? 0),
-          rain: Number(hour.rain ?? 0),
-          wind_direction: String(hour.wind_direction ?? ""),
-          wind_velocity: Number(hour.wind_velocity ?? 0),
-        }));
-      }
-    }
-  } catch (parseError) {
-    console.error("HourlyForecastCard parse error:", parseError);
-    allHours = [];
-  }
-
+  const allHours = parseHours(data);
   const hasData = allHours.length > 0;
   const lastUpdated = dataUpdatedAt ? new Date(dataUpdatedAt) : null;
 
   if (error || !hasData) {
     return (
-      <div className="weather-card p-4 animate-fade-in">
-        <div className="flex items-center gap-2 mb-1">
-          <Clock className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-display font-semibold">Previsão 72h</h3>
-        </div>
+      <section className="surface p-4" aria-labelledby="hourly-title">
+        <h2 id="hourly-title" className="flex items-center gap-2 text-sm font-semibold">
+          <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          Próximas 72 horas
+        </h2>
         <ApiErrorState
           error={
             error ??
@@ -115,13 +133,11 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
           onRetry={() => void refetch()}
           isRetrying={isFetching}
         />
-      </div>
+      </section>
     );
   }
 
-
-  // Group hours by day for the summary
-  const hoursByDay: Record<string, typeof allHours> = {};
+  const hoursByDay: Record<string, HourEntry[]> = {};
   allHours.forEach((hour) => {
     const dayKey = hour.date.split(/[ T]/)[0];
     if (!hoursByDay[dayKey]) hoursByDay[dayKey] = [];
@@ -130,99 +146,107 @@ export const HourlyForecastCard = ({ location }: HourlyForecastCardProps) => {
   const days = Object.entries(hoursByDay).slice(0, 3);
 
   return (
-    <div className="weather-card p-4 sm:p-5 animate-fade-in">
+    <section className="surface p-4 sm:p-5" aria-labelledby="hourly-title">
       <CachedDataNotice data={data} />
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Clock className="h-5 w-5 text-primary" />
-          <h3 className="text-base font-display font-semibold">Próximas Horas</h3>
-          <span className="text-xs text-muted-foreground">
-            {allHours.length}h disponíveis
-          </span>
+          <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <h2 id="hourly-title" className="text-sm font-semibold">
+            Próximas 72 horas
+          </h2>
+          <span className="numeric text-xs text-subtle">{allHours.length}h</span>
         </div>
-        {lastUpdated && (
-          <span className="text-xs text-muted-foreground">
-            Atualizado: {lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {lastUpdated && (
+            <span className="numeric text-xs text-subtle">
+              {lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            aria-label="Atualizar previsão horária"
+            className="h-8 w-8"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
-      <ScrollArea className="w-full">
-        <div className="flex gap-2 pb-2">
-          {allHours.slice(0, 24).map((hour, index) => (
-            <div
-              key={`${hour.date}-${index}`}
-              className={cn(
-                "rounded-xl border border-white/5 bg-white/[0.04] flex flex-col items-center gap-2 p-3 min-w-[84px] transition-colors hover:bg-white/[0.08]",
-                index === 0 && "border-b-2 border-b-primary bg-white/[0.06]"
-              )}
-            >
-              <span className="data-label text-[11px] text-muted-foreground">
-                {hour.hour ? (hour.hour.includes("h") ? hour.hour : `${hour.hour.slice(0, 2)}h`) : `${index}h`}
-              </span>
-              <span className="font-display font-semibold text-lg tabular-nums">
-                {Math.round(hour.temp)}°
-              </span>
-              {Number(hour.rain) > 0 ? (
-                <div className="flex items-center gap-1 text-xs text-sky-400">
-                  <Droplets className="h-3 w-3" />
-                  <span>{Number(hour.rain).toFixed(1)}</span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Droplets className="h-3 w-3" />
-                  <span>{Math.round(Number(hour.humidity) || 0)}%</span>
-                </div>
-              )}
-            </div>
-          ))}
+      <ScrollArea className="mt-3 w-full">
+        <div className="flex gap-1.5 pb-2">
+          {allHours.slice(0, 24).map((hour, index) => {
+            const isNow = index === 0;
+            const hourLabel = hour.hour
+              ? hour.hour.includes("h")
+                ? hour.hour
+                : `${hour.hour.slice(0, 2)}h`
+              : `${index}h`;
+
+            return (
+              <div
+                key={`${hour.date}-${index}`}
+                className={cn(
+                  "flex min-w-[76px] flex-col items-center gap-1.5 rounded-md px-2 py-2.5",
+                  isNow ? "bg-surface-2 ring-1 ring-primary/40" : "bg-surface-2/50",
+                )}
+              >
+                <span className={cn("data-label", isNow ? "text-primary" : "text-muted-foreground")}>
+                  {isNow ? "Agora" : hourLabel}
+                </span>
+                <span className="numeric text-base font-semibold">{Math.round(hour.temp)}°</span>
+                {hour.rain > 0 ? (
+                  <span className="flex items-center gap-0.5 text-xs text-data-rain">
+                    <Droplets className="h-3 w-3" aria-hidden="true" />
+                    <span className="numeric">{hour.rain.toFixed(1)}</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+                    <Droplets className="h-3 w-3" aria-hidden="true" />
+                    <span className="numeric">{Math.round(hour.humidity)}%</span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
         <ScrollBar orientation="horizontal" />
       </ScrollArea>
 
-      {/* Daily Summary */}
       {days.length > 1 && (
-        <div className="mt-4 pt-4 border-t border-border/20">
-          <div className="grid grid-cols-3 gap-2">
-            {days.map(([dayKey, hours], index) => {
-              const temps = hours.map((h) => h.temp);
-              const minTemp = Math.min(...temps);
-              const maxTemp = Math.max(...temps);
-              const dateParts = dayKey.split("-");
-              const dayLabel = index === 0 ? "Hoje" : index === 1 ? "Amanhã" : `${dateParts[2]}/${dateParts[1]}`;
+        <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3">
+          {days.map(([dayKey, hours], index) => {
+            const temps = hours.map((h) => h.temp);
+            const minTemp = Math.min(...temps);
+            const maxTemp = Math.max(...temps);
+            const dateParts = dayKey.split("-");
+            const dayLabel =
+              index === 0 ? "Hoje" : index === 1 ? "Amanhã" : `${dateParts[2]}/${dateParts[1]}`;
 
-              return (
-                <div
-                  key={dayKey}
-                  className="flex items-center gap-2 p-3 rounded-xl border border-white/5 bg-white/[0.03]"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">
-                      {dayLabel}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {Math.round(minTemp)}° / {Math.round(maxTemp)}°
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+            return (
+              <div key={dayKey} className="min-w-0">
+                <dt className="truncate text-xs text-muted-foreground">{dayLabel}</dt>
+                <dd className="numeric mt-0.5 text-sm font-medium">
+                  {Math.round(minTemp)}° <span className="text-subtle">/</span>{" "}
+                  {Math.round(maxTemp)}°
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       )}
-    </div>
+    </section>
   );
 };
 
 const HourlyForecastSkeleton = () => (
-  <div className="weather-card p-4">
-    <div className="flex items-center gap-2 mb-3">
-      <Skeleton className="h-4 w-4 rounded" />
-      <Skeleton className="h-4 w-28" />
-    </div>
-    <div className="flex gap-2 overflow-hidden">
-      {[...Array(6)].map((_, i) => (
-        <Skeleton key={i} className="h-20 w-14 rounded-lg flex-shrink-0" />
+  <div className="surface p-4">
+    <Skeleton className="h-4 w-36" />
+    <div className="mt-3 flex gap-1.5 overflow-hidden">
+      {[...Array(8)].map((_, i) => (
+        <Skeleton key={i} className="h-20 w-[76px] shrink-0 rounded-md" />
       ))}
     </div>
   </div>

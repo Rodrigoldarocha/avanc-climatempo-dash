@@ -1,4 +1,4 @@
-import { Menu, RefreshCw, Moon, Sun, Download, Info } from "lucide-react";
+import { Menu, RefreshCw, Moon, Sun, HelpCircle, Mail, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -12,6 +12,7 @@ import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { useApiStatus } from "@/hooks/useApiStatus";
 import { useCurrentTime } from "@/hooks/useCurrentTime";
 import { cn } from "@/lib/utils";
+import { Link } from "react-router-dom";
 import { useState } from "react";
 
 interface MobileMenuProps {
@@ -29,9 +30,11 @@ export function MobileMenu({ onRefresh }: MobileMenuProps) {
     (theme === "system" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-  const toggleTheme = () => {
-    setTheme(isDark ? "light" : "dark");
-  };
+  const links = [
+    { to: "/faq", label: "Ajuda e perguntas frequentes", icon: HelpCircle },
+    { to: "/contato", label: "Falar com a equipe", icon: Mail },
+    { to: "/politica-de-privacidade", label: "Política de privacidade", icon: Shield },
+  ];
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -39,62 +42,71 @@ export function MobileMenu({ onRefresh }: MobileMenuProps) {
         <Button
           variant="ghost"
           size="icon"
-          className="h-11 w-11 rounded-xl bg-secondary-foreground/10 hover:bg-secondary-foreground/20"
+          className="h-10 w-10 text-muted-foreground hover:text-foreground"
           aria-label="Abrir menu"
         >
-          <Menu className="h-4 w-4 text-secondary-foreground" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-64 p-0">
-        <SheetHeader className="p-4 border-b border-border/30">
-          <SheetTitle className="text-sm font-display">Menu</SheetTitle>
+      <SheetContent side="right" className="flex w-72 flex-col gap-0 p-0">
+        <SheetHeader className="border-b border-border p-4 text-left">
+          <SheetTitle className="text-sm font-semibold">Menu</SheetTitle>
+          <p className="text-xs text-muted-foreground capitalize">{full}</p>
         </SheetHeader>
 
-        <div className="p-4 space-y-4">
-          {/* Clock */}
-          <div className="text-xs text-muted-foreground capitalize">{full}</div>
-
-          {/* API Status */}
-          <div className="flex items-center gap-2 text-sm">
-            <div
+        <div className="flex-1 space-y-4 p-4">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span
               className={cn(
-                "h-2.5 w-2.5 rounded-full",
-                isOnline
-                  ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.6)]"
-                  : "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.6)]"
+                "h-2 w-2 rounded-full",
+                isOnline ? "bg-data-ok" : "bg-destructive",
               )}
+              aria-hidden="true"
             />
-            <span>{isOnline ? "API de clima online" : "API Offline"}</span>
+            {isOnline ? "API de clima online" : "API de clima offline"}
           </div>
 
-          <div className="border-t border-border/30" />
-
-          {/* Actions */}
-          <Button
-            variant="ghost"
-            onClick={toggleTheme}
-            className="h-11 w-full justify-start gap-3 px-3"
-          >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {isDark ? "Modo claro" : "Modo escuro"}
-          </Button>
-
-          {onRefresh && (
+          <div className="space-y-1">
             <Button
               variant="ghost"
-              onClick={() => {
-                onRefresh();
-                setOpen(false);
-              }}
-              className="h-11 w-full justify-start gap-3 px-3"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              className="h-11 w-full justify-start gap-3 px-2 font-normal"
             >
-              <RefreshCw className="h-4 w-4" />
-              Atualizar dados
+              {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+              {isDark ? "Modo claro" : "Modo escuro"}
             </Button>
-          )}
 
-          <div className="border-t border-border/30" />
+            {onRefresh && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  onRefresh();
+                  setOpen(false);
+                }}
+                className="h-11 w-full justify-start gap-3 px-2 font-normal"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Atualizar dados
+              </Button>
+            )}
+          </div>
 
+          <nav aria-label="Links úteis" className="space-y-1 border-t border-border pt-3">
+            {links.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                onClick={() => setOpen(false)}
+                className="flex h-11 items-center gap-3 rounded-sm px-2 text-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+              >
+                <link.icon className="h-4 w-4" aria-hidden="true" />
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        <div className="border-t border-border p-4">
           <GoogleAuthButton variant="full" onDone={() => setOpen(false)} />
         </div>
       </SheetContent>

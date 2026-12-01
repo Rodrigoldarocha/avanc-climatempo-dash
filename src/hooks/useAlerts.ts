@@ -18,7 +18,7 @@ export function useAlerts() {
   return useQuery<WeatherAlert[]>({
     queryKey: ALERTS_QUERY_KEY,
     queryFn: async () => {
-      const perLocation = await runWithConcurrency(locations, 6, buildAlertsForLocation);
+      const perLocation = await runWithConcurrency(locations, 4, buildAlertsForLocation);
       return perLocation.flat();
     },
     staleTime: 1000 * 60 * 10,

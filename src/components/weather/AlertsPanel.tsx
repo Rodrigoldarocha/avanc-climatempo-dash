@@ -1,23 +1,23 @@
 import { useState, useMemo } from "react";
 import { format, parseISO } from "date-fns";
-import { AlertTriangle, Percent, RefreshCw, ChevronRight, Calendar } from "lucide-react";
+import { AlertTriangle, Calendar, CloudRain, Percent, RefreshCw, ShieldCheck } from "lucide-react";
 
 import type { Location } from "@/data/locations";
 import { useAlerts } from "@/hooks/useAlerts";
-import { RAIN_MM_H_THRESHOLD, RAIN_PROB_THRESHOLD, DAYS_WINDOW, type WeatherAlert, type Severity } from "@/lib/alerts";
+import {
+  RAIN_MM_H_THRESHOLD,
+  RAIN_PROB_THRESHOLD,
+  DAYS_WINDOW,
+  type WeatherAlert,
+  type Severity,
+} from "@/lib/alerts";
 export type { WeatherAlert };
 import { cn } from "@/lib/utils";
 import { LocationFilter } from "./LocationFilter";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ExportAlertsPdfButton } from "@/components/weather/ExportAlertsPdfButton";
 import { ExportAlertsDataButton } from "@/components/weather/ExportAlertsDataButton";
+import { EmptyState, Pill, SectionHeader, Surface, Toolbar } from "@/components/ui/surface";
 
 const safeParseToDate = (isoLike: string): Date | null => {
   try {
@@ -31,54 +31,55 @@ const safeParseToDate = (isoLike: string): Date | null => {
 const formatDateTime = (isoLike: string) => {
   const d = safeParseToDate(isoLike);
   if (!d) return isoLike;
-  return format(d, "dd/MM HH:mm");
+  return format(d, "dd/MM · HH:mm");
 };
 
+const severityLabel = (severity: Severity) => (severity === "high" ? "Alta" : "Moderada");
 
-// Mobile-first Alert Card Component
-const AlertCard = ({ alert }: { alert: WeatherAlert }) => {
+const AlertRow = ({ alert }: { alert: WeatherAlert }) => {
   const isHigh = alert.severity === "high";
   const probTrigger = alert.triggers.find((t) => t.type === "rain_probability");
   const mmhTrigger = alert.triggers.find((t) => t.type === "rain_mm_h");
+  const value = probTrigger?.value ?? mmhTrigger?.value ?? 0;
 
   return (
-    <div className={cn(
-      "rounded-2xl border p-5 flex flex-col justify-between gap-3 min-h-44 transition-all hover:scale-[1.02] cursor-pointer",
-      isHigh
-        ? "bg-destructive/10 border-destructive/30"
-        : "bg-amber-500/10 border-amber-500/30"
-    )}>
-      <div className="flex justify-between items-start gap-2">
-        <div className="min-w-0">
-          <h3 className="font-bold text-sm tracking-tight truncate">{alert.location.local}</h3>
-          <p className="data-label text-[10px] text-muted-foreground mt-0.5 uppercase">
+    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-3">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid h-8 w-8 shrink-0 place-items-center rounded-full",
+          isHigh ? "bg-destructive/10 text-destructive" : "bg-data-warn/10 text-data-warn",
+        )}
+      >
+        <CloudRain className="h-4 w-4" />
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{alert.location.local}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+          <span className="truncate">
             {alert.location.city}/{alert.location.state}
-          </p>
-        </div>
-        <Badge variant={isHigh ? "destructive" : "default"} className="shrink-0 text-[10px]">
-          {isHigh ? "Alta" : "Moderada"}
-        </Badge>
+          </span>
+          <span aria-hidden="true" className="text-subtle">·</span>
+          <span className="numeric inline-flex items-center gap-1">
+            <Calendar className="h-3 w-3" aria-hidden="true" />
+            {formatDateTime(alert.dateTimeIso)}
+          </span>
+        </p>
       </div>
 
-      <div className="flex items-end justify-between mt-3">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Calendar className="h-3.5 w-3.5" />
-            <span className="data-label text-[11px]">{formatDateTime(alert.dateTimeIso)}</span>
-          </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Percent className="h-3.5 w-3.5 text-amber-400" />
-            <span className="text-sm font-bold">
-              {(probTrigger?.value ?? mmhTrigger?.value ?? 0)}
-              {probTrigger ? "%" : (mmhTrigger ? " mm/h" : "")}
-            </span>
-          </div>
-        </div>
-        <div className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-muted-foreground shrink-0">
-          <ChevronRight className="h-4 w-4" />
-        </div>
+      <div className="flex items-center justify-between gap-3 sm:justify-end">
+        <span className="numeric inline-flex items-center gap-1 text-sm font-medium">
+          <Percent className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          {value}
+          {probTrigger ? "%" : mmhTrigger ? " mm/h" : ""}
+        </span>
+        <Pill tone={isHigh ? "danger" : "warn"}>
+          {isHigh ? <AlertTriangle className="h-3 w-3" aria-hidden="true" /> : null}
+          {severityLabel(alert.severity)}
+        </Pill>
       </div>
-    </div>
+    </li>
   );
 };
 
@@ -89,78 +90,52 @@ export const AlertsPanel = ({ selectedLocation }: { selectedLocation?: Location 
 
   const query = useAlerts();
 
-  const sortedAlerts = useMemo(() => {
-    const list = query.data ?? [];
-    return [...list]
-      .filter((a) => {
-        const matchesSearch = !searchQuery ||
-          a.location.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          a.location.local.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesState = !selectedState || a.location.state === selectedState;
-        const matchesSeverity = !selectedSeverity || a.severity === selectedSeverity;
-        const matchesLocation = !selectedLocation || a.location.climaTempoCod === selectedLocation.climaTempoCod;
-        return matchesSearch && matchesState && matchesSeverity && matchesLocation;
-      })
-      .sort((a, b) => {
-        // Sort by severity first (high before moderate), then by date
-        const sevOrder = { high: 0, moderate: 1 };
-        const sevDiff = sevOrder[a.severity] - sevOrder[b.severity];
-        if (sevDiff !== 0) return sevDiff;
-        const da = safeParseToDate(a.dateTimeIso)?.getTime() ?? 0;
-        const db = safeParseToDate(b.dateTimeIso)?.getTime() ?? 0;
-        return da - db;
-      });
-  }, [query.data, searchQuery, selectedState, selectedSeverity, selectedLocation]);
-
-  const total = sortedAlerts.length;
-  const highCount = sortedAlerts.filter(a => a.severity === "high").length;
-  const modCount = sortedAlerts.filter(a => a.severity === "moderate").length;
-
-  // Counts before severity filter (for button labels)
-  const preFilterAlerts = useMemo(() => {
+  const baseAlerts = useMemo(() => {
     const list = query.data ?? [];
     return list.filter((a) => {
-      const matchesSearch = !searchQuery ||
+      const matchesSearch =
+        !searchQuery ||
         a.location.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
         a.location.local.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesState = !selectedState || a.location.state === selectedState;
-      const matchesLocation = !selectedLocation || a.location.climaTempoCod === selectedLocation.climaTempoCod;
+      const matchesLocation =
+        !selectedLocation || a.location.climaTempoCod === selectedLocation.climaTempoCod;
       return matchesSearch && matchesState && matchesLocation;
     });
   }, [query.data, searchQuery, selectedState, selectedLocation]);
-  const totalCount = preFilterAlerts.length;
-  const highTotal = preFilterAlerts.filter(a => a.severity === "high").length;
-  const modTotal = preFilterAlerts.filter(a => a.severity === "moderate").length;
+
+  const sortedAlerts = useMemo(() => {
+    const list = baseAlerts.filter((a) => !selectedSeverity || a.severity === selectedSeverity);
+    return [...list].sort((a, b) => {
+      const sevOrder = { high: 0, moderate: 1 };
+      const sevDiff = sevOrder[a.severity] - sevOrder[b.severity];
+      if (sevDiff !== 0) return sevDiff;
+      const da = safeParseToDate(a.dateTimeIso)?.getTime() ?? 0;
+      const db = safeParseToDate(b.dateTimeIso)?.getTime() ?? 0;
+      return da - db;
+    });
+  }, [baseAlerts, selectedSeverity]);
+
+  const totalCount = baseAlerts.length;
+  const highTotal = baseAlerts.filter((a) => a.severity === "high").length;
+  const modTotal = baseAlerts.filter((a) => a.severity === "moderate").length;
   const isLoading = query.isLoading;
 
-  return (
-    <section className="space-y-4 glass-card p-4 sm:p-5">
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-            <div className="min-w-0">
-              <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Alertas</p>
-              <h2 className="text-2xl font-semibold tracking-tight">7 dias</h2>
-            </div>
-          </div>
-          {!isLoading && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-2xl bg-background/90 px-3 py-2 text-foreground shadow-sm border border-border/20">
-                {totalCount} alertas
-              </span>
-              <span className="rounded-2xl bg-destructive/15 px-3 py-2 text-destructive-foreground shadow-sm border border-destructive/40">
-                {highTotal} alta
-              </span>
-              <span className="rounded-2xl bg-amber-500/15 px-3 py-2 text-amber-200 shadow-sm border border-amber-300/30">
-                {modTotal} moderada
-              </span>
-            </div>
-          )}
-        </div>
+  const severityFilters: Array<{ value: Severity | null; label: string; count: number }> = [
+    { value: null, label: "Todas", count: totalCount },
+    { value: "high", label: "Alta", count: highTotal },
+    { value: "moderate", label: "Moderada", count: modTotal },
+  ];
 
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] items-start">
-          <div className="flex flex-wrap gap-2">
+  return (
+    <div className="space-y-4">
+      <SectionHeader
+        level={1}
+        eyebrow="Janela de 7 dias"
+        title="Alertas"
+        description={`Chuva acima de ${RAIN_MM_H_THRESHOLD} mm/h ou probabilidade acima de ${RAIN_PROB_THRESHOLD}%.`}
+        actions={
+          <>
             <ExportAlertsDataButton alerts={sortedAlerts} />
             <ExportAlertsPdfButton
               alerts={sortedAlerts}
@@ -168,50 +143,25 @@ export const AlertsPanel = ({ selectedLocation }: { selectedLocation?: Location 
               rainProbThreshold={RAIN_PROB_THRESHOLD}
               daysWindow={DAYS_WINDOW}
             />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 w-full sm:w-auto gap-2"
-            onClick={() => query.refetch()}
-            disabled={query.isFetching}
-            aria-label="Atualizar alertas"
-            title="Atualizar alertas"
-          >
-            <RefreshCw className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
-            Atualizar
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-          <span>Chuva &gt;{RAIN_MM_H_THRESHOLD}mm/h</span>
-          <span>•</span>
-          <span>Prob &gt;{RAIN_PROB_THRESHOLD}%</span>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {([null, "high", "moderate"] as const).map((sev) => (
             <Button
-              type="button"
-              variant="ghost"
-              key={sev ?? "all"}
-              onClick={() => setSelectedSeverity(sev)}
-              className={cn(
-                "h-11 rounded-2xl px-3 text-xs font-semibold whitespace-nowrap",
-                selectedSeverity === sev
-                  ? sev === "high"
-                    ? "bg-destructive text-destructive-foreground"
-                    : sev === "moderate"
-                    ? "bg-amber-500 text-black"
-                    : "bg-primary text-primary-foreground"
-                  : "bg-background/80 text-muted-foreground hover:bg-background"
-              )}
+              variant="outline"
+              size="sm"
+              onClick={() => void query.refetch()}
+              disabled={query.isFetching}
+              className="gap-1.5"
+              aria-label="Atualizar alertas"
             >
-              {sev === null ? `Todas (${totalCount})` : sev === "high" ? `Alta (${highTotal})` : `Moderada (${modTotal})`}
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", query.isFetching && "animate-spin")}
+                aria-hidden="true"
+              />
+              Atualizar
             </Button>
-          ))}
-        </div>
+          </>
+        }
+      />
 
+      <Surface className="p-4">
         <LocationFilter
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -219,104 +169,90 @@ export const AlertsPanel = ({ selectedLocation }: { selectedLocation?: Location 
           onStateChange={setSelectedState}
           searchPlaceholder="Buscar local nos alertas..."
         />
-      </div>
 
-      {isLoading ? (
-        <div className="py-10 space-y-3">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="p-3 rounded-lg border border-border/20 animate-pulse">
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <div className="space-y-1.5 flex-1">
-                  <div className="h-4 w-32 bg-muted/60 rounded" />
-                  <div className="h-3 w-20 bg-muted/40 rounded" />
-                </div>
-                <div className="h-5 w-14 bg-muted/50 rounded-full" />
-              </div>
-              <div className="h-3 w-24 bg-muted/30 rounded mt-2" />
-            </div>
-          ))}
-        </div>
-      ) : query.isError ? (
-        <div className="py-12 text-center space-y-2">
-          <AlertTriangle className="h-8 w-8 text-destructive/50 mx-auto" />
-          <p className="text-sm text-destructive font-medium">Falha ao carregar alertas</p>
-          <Button variant="outline" size="sm" onClick={() => query.refetch()} className="mt-2">
-            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-            Tentar novamente
-          </Button>
-        </div>
-      ) : total === 0 ? (
-        <div className="py-10 text-center space-y-2">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-2xl">
-            ✅
+        <Toolbar className="mt-3">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por severidade">
+            {severityFilters.map((filter) => {
+              const isActive = selectedSeverity === filter.value;
+              return (
+                <button
+                  key={filter.value ?? "all"}
+                  type="button"
+                  onClick={() => setSelectedSeverity(filter.value)}
+                  aria-pressed={isActive}
+                  className={cn(
+                    "h-7 rounded-full border px-2.5 text-xs transition-colors",
+                    isActive
+                      ? filter.value === "high"
+                        ? "border-destructive/40 bg-destructive/10 font-medium text-destructive"
+                        : filter.value === "moderate"
+                        ? "border-data-warn/40 bg-data-warn/10 font-medium text-data-warn"
+                        : "border-primary/40 bg-primary/10 font-medium text-primary"
+                      : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground",
+                  )}
+                >
+                  {filter.label}
+                  <span className="numeric ml-1 text-subtle">{filter.count}</span>
+                </button>
+              );
+            })}
           </div>
-          <p className="text-sm font-semibold">Nenhum alerta</p>
-          <p className="text-xs text-muted-foreground">Todas as localidades estão dentro dos limites normais.</p>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {sortedAlerts.slice(0, 30).map((alert) => (
-              <AlertCard key={alert.id} alert={alert} />
+          <p className="numeric text-xs text-subtle">
+            {sortedAlerts.length} de {totalCount}
+          </p>
+        </Toolbar>
+      </Surface>
+
+      <Surface className="p-4 sm:p-5">
+        {isLoading ? (
+          <div className="space-y-2" aria-busy="true" aria-label="Carregando alertas">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="flex items-center gap-3 py-3">
+                <div className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-surface-3" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="h-3.5 w-32 animate-pulse rounded bg-surface-3" />
+                  <div className="h-3 w-24 animate-pulse rounded bg-surface-3/70" />
+                </div>
+              </div>
             ))}
           </div>
-
-          {sortedAlerts.length > 30 && (
-            <p className="text-xs text-muted-foreground text-center py-2">
-              + {sortedAlerts.length - 30} alertas adicionais
-            </p>
-          )}
-
-          <Accordion type="single" collapsible className="rounded-lg border border-border/30 mt-4">
-            <AccordionItem value="details">
-              <AccordionTrigger className="px-4 text-sm">
-                <span className="flex items-center gap-2">
-                  <ChevronRight className="h-4 w-4" />
-                  Ver detalhes expandidos
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="px-4 pb-4">
-                <div className="space-y-3">
-                  {sortedAlerts.slice(0, 20).map((alert) => (
-                    <div key={`${alert.id}-detail`} className="p-3 rounded-md bg-secondary/20 border border-border/20">
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                          <div className="font-medium text-sm">{alert.location.local}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {alert.location.city}/{alert.location.state} • {formatDateTime(alert.dateTimeIso)}
-                          </div>
-                        </div>
-                        <Badge variant={alert.severity === "high" ? "destructive" : "default"} className="text-[10px]">
-                          {alert.severity === "high" ? "Alta" : "Moderada"}
-                        </Badge>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                        <div className="p-2 rounded bg-background/50">
-                          <div className="text-muted-foreground mb-1">Uniorg</div>
-                          <div className="font-medium">{alert.location.uniorg}</div>
-                        </div>
-                        <div className="p-2 rounded bg-background/50">
-                          <div className="text-muted-foreground mb-1">Disparos</div>
-                          {alert.triggers.map((t) => (
-                            <div key={t.type} className="font-medium">
-                              {t.type === "rain_mm_h" ? "Chuva" : "Prob."}: {t.value}{t.unit}
-                            </div>
-                          ))}
-                        </div>
-                        <div className="p-2 rounded bg-background/50">
-                          <div className="text-muted-foreground mb-1">Fonte</div>
-                          <div className="font-medium">{alert.context?.confidence ?? "Diária (7d)"}</div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </>
-      )}
-    </section>
+        ) : query.isError ? (
+          <EmptyState
+            icon={AlertTriangle}
+            title="Falha ao carregar alertas"
+            description="Não foi possível consultar o provedor de clima."
+            action={
+              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Tentar novamente
+              </Button>
+            }
+          />
+        ) : sortedAlerts.length === 0 ? (
+          <EmptyState
+            icon={ShieldCheck}
+            title={totalCount === 0 ? "Nenhum alerta nos próximos 7 dias" : "Nenhum alerta com esses filtros"}
+            description={
+              totalCount === 0
+                ? "Todas as localidades monitoradas estão dentro dos limites de chuva configurados."
+                : "Ajuste a severidade, o estado ou a busca para ver outros resultados."
+            }
+          />
+        ) : (
+          <>
+            <ul className="divide-y divide-border">
+              {sortedAlerts.slice(0, 50).map((alert) => (
+                <AlertRow key={alert.id} alert={alert} />
+              ))}
+            </ul>
+            {sortedAlerts.length > 50 && (
+              <p className="numeric mt-3 border-t border-border pt-3 text-center text-xs text-subtle">
+                +{sortedAlerts.length - 50} alertas adicionais — refine os filtros
+              </p>
+            )}
+          </>
+        )}
+      </Surface>
+    </div>
   );
 };

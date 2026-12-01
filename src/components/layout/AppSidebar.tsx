@@ -9,10 +9,11 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Grid3X3, Siren, Cloud, Clock, Calendar } from "lucide-react";
+import { LayoutDashboard, Grid3X3, Siren, Cloud, Clock, Calendar, History, HelpCircle, Mail } from "lucide-react";
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
-export type SidebarPage = "dashboard" | "grid" | "alerts" | "current" | "hourly" | "daily";
+export type SidebarPage = "dashboard" | "grid" | "alerts" | "current" | "hourly" | "daily" | "history";
 
 interface AppSidebarProps {
   current: SidebarPage;
@@ -27,16 +28,17 @@ const primary = [
 ];
 
 const forecast = [
-  { id: "current" as SidebarPage, label: "Clima Atual", icon: Cloud },
-  { id: "hourly" as SidebarPage, label: "Previsão 72h", icon: Clock },
-  { id: "daily" as SidebarPage, label: "Previsão 15 dias", icon: Calendar },
+  { id: "current" as SidebarPage, label: "Clima atual", icon: Cloud },
+  { id: "hourly" as SidebarPage, label: "72 horas", icon: Clock },
+  { id: "daily" as SidebarPage, label: "15 dias", icon: Calendar },
+  { id: "history" as SidebarPage, label: "Histórico", icon: History },
 ];
 
 export function AppSidebar({ current, onSelect, alertCount = 0 }: AppSidebarProps) {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
 
-  const renderItem = (item: { id: SidebarPage; label: string; icon: any }) => {
+  const renderItem = (item: { id: SidebarPage; label: string; icon: typeof Cloud }) => {
     const Icon = item.icon;
     const isActive = current === item.id;
     return (
@@ -46,16 +48,16 @@ export function AppSidebar({ current, onSelect, alertCount = 0 }: AppSidebarProp
           isActive={isActive}
           tooltip={item.label}
           className={cn(
-            "gap-2 border-l-4 rounded-r-lg h-10 transition-all",
+            "h-9 gap-2.5 rounded-sm border-l-2 text-sm",
             isActive
-              ? "border-primary bg-sidebar-accent text-sidebar-foreground font-medium"
-              : "border-transparent text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground hover:translate-x-0.5"
+              ? "border-primary bg-surface-2 font-medium text-foreground"
+              : "border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground",
           )}
         >
-          <Icon className="h-4 w-4 shrink-0" />
+          <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
           {!collapsed && <span className="flex-1 text-left">{item.label}</span>}
           {!collapsed && item.id === "alerts" && alertCount > 0 && (
-            <span className="ml-auto flex items-center justify-center h-5 min-w-5 px-1.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
+            <span className="numeric ml-auto rounded-full bg-destructive px-1.5 text-xs font-semibold leading-5 text-destructive-foreground">
               {alertCount}
             </span>
           )}
@@ -65,21 +67,41 @@ export function AppSidebar({ current, onSelect, alertCount = 0 }: AppSidebarProp
   };
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className="border-r border-border bg-surface-1">
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navegação</SidebarGroupLabel>
+          <SidebarGroupLabel className="data-label">Operação</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>{primary.map(renderItem)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
         <SidebarGroup>
-          <SidebarGroupLabel>Previsões</SidebarGroupLabel>
+          <SidebarGroupLabel className="data-label">Previsão</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>{forecast.map(renderItem)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      {!collapsed && (
+        <div className="mt-auto space-y-1 border-t border-border p-2">
+          <Link
+            to="/faq"
+            className="flex h-9 items-center gap-2.5 rounded-sm px-2 text-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          >
+            <HelpCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+            Ajuda
+          </Link>
+          <Link
+            to="/contato"
+            className="flex h-9 items-center gap-2.5 rounded-sm px-2 text-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          >
+            <Mail className="h-[18px] w-[18px]" aria-hidden="true" />
+            Contato
+          </Link>
+        </div>
+      )}
     </Sidebar>
   );
 }

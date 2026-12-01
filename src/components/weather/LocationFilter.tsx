@@ -1,5 +1,4 @@
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getAllStates } from "@/data/locations";
@@ -27,52 +26,54 @@ export const LocationFilter = ({
     <div className="space-y-2">
       {showSearch && (
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             placeholder={searchPlaceholder}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-8 h-11 text-sm bg-card/50 border-border/40"
+            className="h-9 pl-8 text-sm"
+            aria-label={searchPlaceholder}
           />
         </div>
       )}
 
-      <div className="relative">
-        <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1 scrollbar-hide" role="group" aria-label="Filtrar por estado">
-          <div className="flex gap-1 min-w-max bg-card/80 backdrop-blur-sm border border-border/40 rounded-xl p-1 shadow-sm">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onStateChange(null)}
-              className={cn(
-                "h-11 px-3 rounded-lg text-xs whitespace-nowrap",
-                selectedState === null
-                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/25"
-                  : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
-              )}
-            >
-              Todos
-            </Button>
-            {states.map((state) => (
-              <Button
-                type="button"
-                variant="ghost"
-                key={state}
-                onClick={() => onStateChange(selectedState === state ? null : state)}
-                className={cn(
-                  "h-11 px-3 rounded-lg text-xs whitespace-nowrap",
-                  selectedState === state
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/25"
-                    : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
-                )}
-              >
-                {state}
-              </Button>
-            ))}
-          </div>
-        </div>
-        {/* Right fade indicator */}
-        <div className="absolute right-0 top-0 bottom-1 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none rounded-r-xl" />
+      <div
+        className="scrollbar-hide -mx-0.5 flex gap-1 overflow-x-auto overscroll-x-contain px-0.5 pb-0.5"
+        role="group"
+        aria-label="Filtrar por estado"
+      >
+        <button
+          type="button"
+          onClick={() => onStateChange(null)}
+          aria-pressed={selectedState === null}
+          className={cn(
+            "h-7 shrink-0 rounded-full border px-2.5 text-xs transition-colors",
+            selectedState === null
+              ? "border-primary/40 bg-primary/10 font-medium text-primary"
+              : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground",
+          )}
+        >
+          Todos
+        </button>
+        {states.map((state) => (
+          <button
+            type="button"
+            key={state}
+            onClick={() => onStateChange(selectedState === state ? null : state)}
+            aria-pressed={selectedState === state}
+            className={cn(
+              "h-7 shrink-0 rounded-full border px-2.5 text-xs transition-colors",
+              selectedState === state
+                ? "border-primary/40 bg-primary/10 font-medium text-primary"
+                : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground",
+            )}
+          >
+            {state}
+          </button>
+        ))}
       </div>
     </div>
   );

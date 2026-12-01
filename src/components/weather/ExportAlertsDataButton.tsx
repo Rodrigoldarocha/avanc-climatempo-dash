@@ -88,7 +88,11 @@ export const ExportAlertsDataButton = ({ alerts }: ExportAlertsDataButtonProps) 
   const handleExport = async (format: "csv" | "excel") => {
     setIsExporting(true);
     try {
-      format === "csv" ? downloadCSV() : downloadExcel();
+      if (format === "csv") {
+        downloadCSV();
+      } else {
+        downloadExcel();
+      }
       toast({ title: "Exportado!", description: "Arquivo de alertas gerado." });
     } catch (e) {
       console.error("Erro ao exportar:", e);
@@ -110,7 +114,7 @@ export const ExportAlertsDataButton = ({ alerts }: ExportAlertsDataButtonProps) 
         <DropdownMenuLabel>Exportar Alertas</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => handleExport("excel")}>
-          <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" />
+          <FileSpreadsheet className="h-4 w-4 mr-2 text-data-ok" />
           <span>CSV Completo (.csv)</span>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => handleExport("csv")}>

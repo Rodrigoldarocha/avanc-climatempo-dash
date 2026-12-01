@@ -1,7 +1,7 @@
 import { History } from "lucide-react";
 import { getCachedAt } from "@/services/openmeteo";
 
-/** Aviso exibido quando o cartão mostra a última previsão salva (API indisponível). */
+/** Shown when a card is displaying the last saved forecast (provider unavailable). */
 export const CachedDataNotice = ({ data }: { data: unknown }) => {
   const cachedAt = getCachedAt(data);
   if (!cachedAt) return null;
@@ -14,12 +14,12 @@ export const CachedDataNotice = ({ data }: { data: unknown }) => {
   return (
     <div
       role="status"
-      className="relative z-10 mb-3 flex items-start gap-2 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground shadow-clay-inset"
+      className="mb-3 flex items-start gap-2 rounded-md border border-data-warn/25 bg-data-warn/10 px-2.5 py-1.5 text-xs text-data-warn"
     >
-      <History className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+      <History className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>
-        Serviço de clima indisponível — exibindo a última previsão salva, atualizada em{" "}
-        <strong className="text-foreground">{when}</strong>.
+        Provedor indisponível — exibindo a última previsão salva, de{" "}
+        <strong className="numeric font-semibold">{when}</strong>.
       </span>
     </div>
   );

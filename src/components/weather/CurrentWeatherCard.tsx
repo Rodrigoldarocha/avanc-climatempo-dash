@@ -1,5 +1,4 @@
 import { CachedDataNotice } from "./CachedDataNotice";
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   getCurrentWeather,
@@ -10,7 +9,8 @@ import {
 import { WeatherIcon } from "./WeatherIcon";
 import { ApiErrorState } from "./ApiErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Thermometer, Droplets, Wind, Gauge } from "lucide-react";
+import { Stat } from "@/components/ui/surface";
+import { Droplets, Gauge, MapPin, Thermometer, Wind } from "lucide-react";
 import type { Location } from "@/data/locations";
 
 interface CurrentWeatherCardProps {
@@ -31,7 +31,7 @@ export const CurrentWeatherCard = ({ location }: CurrentWeatherCardProps) => {
 
   if (error || !data) {
     return (
-      <div className="weather-card p-4 animate-fade-in">
+      <div className="surface p-4">
         <ApiErrorState
           error={error ?? new ApiInvalidResponseError(`Sem dados para ${location.local}`, "current")}
           endpoint="current"
@@ -42,78 +42,82 @@ export const CurrentWeatherCard = ({ location }: CurrentWeatherCardProps) => {
     );
   }
 
-
   const weather = data.data;
 
   return (
-    <div className="weather-card p-5 sm:p-7 animate-fade-in relative overflow-hidden">
-      {/* Atmospheric glow */}
-      <div className="absolute -top-20 -right-20 w-56 h-56 bg-primary/10 rounded-full blur-[80px] pointer-events-none" />
-      <div className="relative z-10">
-        <CachedDataNotice data={data} />
-        {/* Main Temperature Hero */}
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              <WeatherIcon condition={weather.icon} size="lg" />
-              <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full -z-10" />
-            </div>
-            <div>
-              <div className="temperature-display text-6xl sm:text-[84px] leading-none sm:leading-[84px]">
-                {formatTemperature(weather.temperature)}
-              </div>
-              <p className="text-xl font-display font-semibold text-primary mt-1">
-                {weather.condition}
-              </p>
-            </div>
-          </div>
-          <div className="glass-card p-4 rounded-2xl min-w-[140px] shrink-0">
-            <div className="flex items-center gap-2 data-label text-muted-foreground mb-1">
-              <Thermometer className="h-4 w-4" />
-              Sensação
-            </div>
-            <div className="text-2xl sm:text-3xl font-display font-semibold">
-              {formatTemperature(weather.sensation)}
-            </div>
-          </div>
-        </div>
+    <section className="surface p-4 sm:p-5" aria-label={`Condições atuais em ${location.city}`}>
+      <CachedDataNotice data={data} />
 
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
-          <StatItem icon={<Droplets className="h-4 w-4 text-sky-400" />} label="Umidade" value={`${weather.humidity}%`} />
-          <StatItem icon={<Wind className="h-4 w-4 text-slate-400" />} label="Vento" value={`${weather.wind_velocity}`} />
-          <StatItem icon={<Gauge className="h-4 w-4 text-emerald-400" />} label="Pressão" value={`${weather.pressure}`} />
-          <StatItem icon={<span className="data-label">{weather.wind_direction}</span>} label="Direção" value="" />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="data-label flex items-center gap-1.5">
+            <MapPin className="h-3 w-3" aria-hidden="true" />
+            {location.state}
+          </p>
+          <h1 className="mt-1 truncate text-xl font-semibold sm:text-2xl">{location.local}</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {location.city} · {location.uniorg}
+          </p>
+        </div>
+        <WeatherIcon condition={weather.icon} size="lg" />
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
+        <div className="flex items-baseline gap-1">
+          <span className="temp-hero text-6xl text-foreground sm:text-7xl">
+            {formatTemperature(weather.temperature)}
+          </span>
+        </div>
+        <div className="min-w-0 pb-1">
+          <p className="text-sm font-medium">{weather.condition}</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Thermometer className="h-3.5 w-3.5" aria-hidden="true" />
+            Sensação de {formatTemperature(weather.sensation)}
+          </p>
         </div>
       </div>
-    </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat
+          label="Umidade"
+          value={Math.round(weather.humidity)}
+          unit="%"
+          icon={Droplets}
+          tone="rain"
+        />
+        <Stat
+          label="Vento"
+          value={Math.round(weather.wind_velocity)}
+          unit="km/h"
+          icon={Wind}
+          tone="neutral"
+        />
+        <Stat
+          label="Pressão"
+          value={Math.round(weather.pressure)}
+          unit="hPa"
+          icon={Gauge}
+          tone="neutral"
+        />
+        <Stat
+          label="Direção"
+          value={weather.wind_direction || "—"}
+          icon={Wind}
+          tone="neutral"
+        />
+      </div>
+    </section>
   );
 };
 
-const StatItem = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) => (
-  <div className="rounded-2xl border border-white/5 bg-white/[0.04] p-3 flex flex-col gap-1.5 hover:bg-white/[0.07] transition-colors">
-    <div className="flex items-center gap-1.5 data-label text-muted-foreground">
-      {icon}
-      {label}
-    </div>
-    {value && <div className="text-lg font-display font-semibold">{value}</div>}
-  </div>
-);
-
 const CurrentWeatherSkeleton = () => (
-  <div className="weather-card p-4">
-    <div className="flex items-center justify-between mb-3">
-      <div className="flex items-center gap-3">
-        <Skeleton className="h-12 w-12 rounded-full" />
-        <div>
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-2.5 w-14 mt-1" />
-        </div>
-      </div>
-    </div>
-    <div className="grid grid-cols-4 gap-1.5">
+  <div className="surface p-4 sm:p-5">
+    <Skeleton className="h-3 w-24" />
+    <Skeleton className="mt-2 h-6 w-44" />
+    <Skeleton className="mt-4 h-16 w-32" />
+    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {[...Array(4)].map((_, i) => (
-        <Skeleton key={i} className="h-10 rounded-md" />
+        <Skeleton key={i} className="h-16 rounded-md" />
       ))}
     </div>
   </div>

@@ -5,31 +5,23 @@ import { useTheme } from "./ThemeProvider";
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
 
-  const toggleTheme = () => {
-    if (theme === "dark") {
-      setTheme("light");
-    } else {
-      setTheme("dark");
-    }
-  };
-
-  const isDark = theme === "dark" || 
+  const isDark =
+    theme === "dark" ||
     (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={toggleTheme}
-      className="h-11 w-11 rounded-xl bg-secondary-foreground/10 hover:bg-secondary-foreground/20"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      className="h-9 w-9 text-muted-foreground hover:text-foreground"
       aria-label={isDark ? "Ativar modo claro" : "Ativar modo escuro"}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 text-secondary-foreground" />
+        <Sun className="h-4 w-4" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4 text-secondary-foreground" />
+        <Moon className="h-4 w-4" aria-hidden="true" />
       )}
-      <span className="sr-only">Toggle theme</span>
     </Button>
   );
 }

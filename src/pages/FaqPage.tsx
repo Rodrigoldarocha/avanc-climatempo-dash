@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { Seo } from "@/components/seo/Seo";
+import { Button } from "@/components/ui/button";
+import { Surface } from "@/components/ui/surface";
 
 const faqItems = [
   {
@@ -16,23 +18,23 @@ const faqItems = [
   {
     question: "Como sei se há alerta meteorológico ativo?",
     answer:
-      "Os alertas de severidade alta aparecem no cabeçalho, na navegação e no painel de alertas, com indicação clara para priorizar a análise.",
+      "Os alertas de severidade alta aparecem na navegação, no painel inicial e na tela de alertas, ordenados por prioridade.",
   },
   {
     question: "Os dados são atualizados em tempo real?",
     answer:
-      "O painel consulta fontes meteorológicas e mantém a interface atualizada ao recarregar ou ao navegar entre as seções de clima e alertas.",
+      "O painel consulta o provedor de clima e mantém a interface atualizada ao recarregar ou ao navegar entre as seções.",
   },
   {
     question: "Posso exportar ou compartilhar dados?",
     answer:
-      "Sim. A interface oferece opções de exportação para dados e PDF, facilitando o compartilhamento de informações de previsão e alertas.",
+      "Sim. A interface oferece exportação de dados e PDF, facilitando o compartilhamento de previsões e alertas.",
   },
 ];
 
 export default function FaqPage() {
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+    <main className="page max-w-3xl">
       <Seo
         title="Perguntas frequentes"
         description="Encontre respostas rápidas sobre o painel meteorológico, alertas, cidades monitoradas e exportação de dados."
@@ -41,33 +43,31 @@ export default function FaqPage() {
 
       <Breadcrumbs items={[{ label: "Início", href: "/" }, { label: "Perguntas frequentes" }]} />
 
-      <section className="glass-card p-6 sm:p-8">
-        <div className="mb-8 space-y-3">
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">FAQ</p>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Perguntas frequentes</h1>
-          <p className="max-w-2xl text-muted-foreground">
-            Respostas rápidas para a operação do painel, alertas e uso do clima no dia a dia.
-          </p>
-        </div>
+      <header className="mt-4">
+        <p className="data-label">Ajuda</p>
+        <h1 className="mt-1.5 text-2xl font-semibold sm:text-3xl">Perguntas frequentes</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+          Respostas rápidas sobre a operação do painel, alertas e uso do clima no dia a dia.
+        </p>
+      </header>
 
-        <div className="space-y-4">
-          {faqItems.map((item) => (
-            <article key={item.question} className="rounded-2xl border border-border/60 bg-background/50 p-5">
-              <h2 className="text-lg font-semibold text-foreground">{item.question}</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.answer}</p>
-            </article>
-          ))}
-        </div>
+      <Surface className="mt-6 divide-y divide-border">
+        {faqItems.map((item) => (
+          <article key={item.question} className="p-5">
+            <h2 className="text-sm font-semibold text-foreground">{item.question}</h2>
+            <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+          </article>
+        ))}
+      </Surface>
 
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link to="/" className="inline-flex items-center rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90">
-            Voltar ao painel
-          </Link>
-          <Link to="/contato" className="inline-flex items-center rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:border-primary hover:text-primary">
-            Falar com a equipe
-          </Link>
-        </div>
-      </section>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button asChild size="sm">
+          <Link to="/">Voltar ao painel</Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/contato">Falar com a equipe</Link>
+        </Button>
+      </div>
     </main>
   );
 }

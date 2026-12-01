@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png">
-    <script>!function(){var e=localStorage.getItem("avanco-weather-theme");if(e==="dark"||e==="light"){document.documentElement.classList.add(e)}else if(window.matchMedia("(prefers-color-scheme: dark)").matches){document.documentElement.classList.add("dark")}}();</script>
+    <script>!function(){var e=localStorage.getItem("avanco-weather-theme");document.documentElement.classList.add(e==="light"?"light":"dark")}();</script>
     <script>
       // Fail-safe contra tela vazia por cache/service worker obsoleto.
       (function () {
@@ -31,12 +31,12 @@
           if (document.getElementById("fatal-error")) return;
           var div = document.createElement("div");
           div.id = "fatal-error";
-          div.style.cssText = "position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#1E2B33;color:#fff;font-family:system-ui,sans-serif;font-size:15px;text-align:center;padding:24px;z-index:2147483647";
+          div.style.cssText = "position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0d1112;color:#e8ecee;font-family:system-ui,sans-serif;font-size:15px;text-align:center;padding:24px;z-index:2147483647";
           var p = document.createElement("p");
           p.textContent = "Não foi possível carregar o aplicativo.";
           var b = document.createElement("button");
           b.textContent = "Recarregar página";
-          b.style.cssText = "background:#fff;color:#1E2B33;border:0;border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer";
+          b.style.cssText = "background:#deed1a;color:#101300;border:0;border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer";
           b.addEventListener("click", function () { location.reload(); });
           div.appendChild(p);
           div.appendChild(b);
@@ -66,8 +66,8 @@
     </script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Clima Dashboard | Grupo Avanço</title>
-    <meta name="description" content="Dashboard de previsão meteorológica do Grupo Avanço. Acompanhe o clima atual, previsões de 72 horas e 15 dias, e histórico climático.">
+    <title>Clima Operacional | Grupo Avanço</title>
+    <meta name="description" content="Painel operacional de clima do Grupo Avanço. Condições atuais, previsão de 72 horas e 15 dias, alertas e histórico por local monitorado.">
     <meta name="author" content="Grupo Avanço" />
     <meta name="keywords" content="clima, previsão do tempo, meteorologia, Grupo Avanço, Open-Meteo">
     
@@ -79,10 +79,15 @@
     <meta name="twitter:image" content="/social-preview.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <meta property="og:title" content="Clima Dashboard | Grupo Avanço">
-  <meta name="twitter:title" content="Clima Dashboard | Grupo Avanço">
-  <meta property="og:description" content="Dashboard de previsão meteorológica do Grupo Avanço. Acompanhe o clima atual, previsões de 72 horas e 15 dias, e histórico climático.">
-  <meta name="twitter:description" content="Dashboard de previsão meteorológica do Grupo Avanço. Acompanhe o clima atual, previsões de 72 horas e 15 dias, e histórico climático.">
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <meta name="theme-color" content="#0d1112" />
+    <meta property="og:title" content="Clima Operacional | Grupo Avanço" />
+    <meta name="twitter:title" content="Clima Operacional | Grupo Avanço" />
+    <meta property="og:description" content="Painel operacional de clima do Grupo Avanço: condições atuais, alertas, previsão de 72 horas e 15 dias por local monitorado.">
+    <meta name="twitter:description" content="Painel operacional de clima do Grupo Avanço: condições atuais, alertas, previsão de 72 horas e 15 dias por local monitorado.">
 </head>
   <body>
     <div id="root"></div>

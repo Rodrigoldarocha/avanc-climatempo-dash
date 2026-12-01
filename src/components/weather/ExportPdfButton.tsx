@@ -221,14 +221,20 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
       let allHours: Array<{ hour: string; temp: number; rain: number }> = [];
       
       if (hourlyData?.data && Array.isArray(hourlyData.data)) {
-        allHours = hourlyData.data.slice(0, 12).map((item: any) => {
-          const date = item.date || "";
+        allHours = hourlyData.data.slice(0, 12).map((raw: unknown) => {
+          const item = (raw ?? {}) as Record<string, unknown>;
+          const temperature = item.temperature as { temperature?: number } | undefined;
+          const rain = item.rain as { precipitation?: number } | number | undefined;
+          const date = String(item.date ?? "");
           const hourMatch = date.match(/(?:T| )(\d{2}):\d{2}/);
           const hour = hourMatch ? `${hourMatch[1]}h` : "";
+          const tempValue = temperature?.temperature ?? Number(item.temp ?? 0);
+          const rainValue =
+            typeof rain === "object" && rain !== null ? Number(rain.precipitation ?? 0) : Number(rain ?? 0);
           return {
             hour,
-            temp: item.temperature?.temperature ?? item.temp ?? 0,
-            rain: item.rain?.precipitation ?? (typeof item.rain === "number" ? item.rain : 0),
+            temp: Number.isFinite(tempValue) ? tempValue : 0,
+            rain: Number.isFinite(rainValue) ? rainValue : 0,
           };
         });
       }
@@ -312,7 +318,11 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
         drawSectionHeader();
         drawColumnHeaders();
 
-        forecastData.forEach((day: any, index: number) => {
+        forecastData.forEach((raw: unknown, index: number) => {
+          const day = (raw ?? {}) as Record<string, unknown>;
+          const temperature = day.temperature as { min?: number; max?: number } | undefined;
+          const rain = day.rain as { probability?: number } | undefined;
+          const textIcon = day.text_icon as { icon?: { day?: string } } | undefined;
           // Check if this row fits; if not, break to new page and redraw headers
           if (y + rowHeight > maxY) {
             pdf.addPage();
@@ -327,17 +337,17 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
             pdf.rect(margin, y - 1, contentWidth, rowHeight, "F");
           }
 
-          const minTemp = day.temperature?.min ?? 0;
-          const maxTemp = day.temperature?.max ?? 0;
-          const rainProb = day.rain?.probability ?? 0;
-          const icon = day.text_icon?.icon?.day || "1";
+          const minTemp = temperature?.min ?? 0;
+          const maxTemp = temperature?.max ?? 0;
+          const rainProb = rain?.probability ?? 0;
+          const icon = textIcon?.icon?.day || "1";
 
-          let dateLabel = day.date || "-";
+          let dateLabel = String(day.date ?? "-");
           if (index === 0) dateLabel = "Hoje";
           else if (index === 1) dateLabel = "Amanhã";
           else {
             try {
-              const date = new Date(`${day.date}T12:00:00`);
+              const date = new Date(`${String(day.date ?? "")}T12:00:00`);
               const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
               dateLabel = `${weekdays[date.getDay()]}, ${date.getDate().toString().padStart(2, "0")}/${(date.getMonth() + 1).toString().padStart(2, "0")}`;
             } catch {
@@ -374,15 +384,24 @@ export const ExportPdfButton = ({ location }: ExportPdfButtonProps) => {
         const summaryH = 22;
         checkPageBreak(summaryH + 6);
 
-        const temps = forecastData.map((d: any) => ({
-          min: d.temperature?.min ?? 0,
-          max: d.temperature?.max ?? 0,
-        }));
-        const avgMin = temps.reduce((sum: number, t: any) => sum + t.min, 0) / temps.length;
-        const avgMax = temps.reduce((sum: number, t: any) => sum + t.max, 0) / temps.length;
-        const overallMin = Math.min(...temps.map((t: any) => t.min));
-        const overallMax = Math.max(...temps.map((t: any) => t.max));
-        const avgRain = forecastData.reduce((sum: number, d: any) => sum + (d.rain?.probability ?? 0), 0) / forecastData.length;
+        const temps = forecastData.map((raw: unknown) => {
+          const d = (raw ?? {}) as Record<string, unknown>;
+          const temperature = d.temperature as { min?: number; max?: number } | undefined;
+          return {
+            min: temperature?.min ?? 0,
+            max: temperature?.max ?? 0,
+          };
+        });
+        const avgMin = temps.reduce((sum, t) => sum + t.min, 0) / temps.length;
+        const avgMax = temps.reduce((sum, t) => sum + t.max, 0) / temps.length;
+        const overallMin = Math.min(...temps.map((t) => t.min));
+        const overallMax = Math.max(...temps.map((t) => t.max));
+        const avgRain =
+          forecastData.reduce((sum, raw: unknown) => {
+            const d = (raw ?? {}) as Record<string, unknown>;
+            const rain = d.rain as { probability?: number } | undefined;
+            return sum + (rain?.probability ?? 0);
+          }, 0) / forecastData.length;
 
         drawRoundedRect(pdf, margin, y, contentWidth, summaryH, 3, lightGray);
 

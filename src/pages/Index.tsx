@@ -1,42 +1,49 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { useTimeOfDay } from "@/hooks/useTimeOfDay";
 import { Header } from "@/components/layout/Header";
-import { ForecastMenu, type MenuOption } from "@/components/layout/ForecastMenu";
 import { LocationGrid } from "@/components/weather/LocationGrid";
 import { CurrentWeatherCard } from "@/components/weather/CurrentWeatherCard";
 import { HourlyForecastCard } from "@/components/weather/HourlyForecastCard";
 import { DailyForecastCard } from "@/components/weather/DailyForecastCard";
-import { DashboardSummary } from "@/components/weather/DashboardSummary";
+import { NetworkOverview } from "@/components/weather/NetworkOverview";
 import { ExportPdfButton } from "@/components/weather/ExportPdfButton";
 import { ExportDataButton } from "@/components/weather/ExportDataButton";
 import { AlertsPanel } from "@/components/weather/AlertsPanel";
+import { HistoricalChart } from "@/components/weather/HistoricalChart";
 import { type Location, locations } from "@/data/locations";
 import { LocationPicker } from "@/components/weather/LocationPicker";
 import { BottomNav, type BottomNavTab } from "@/components/layout/BottomNav";
 import { AppSidebar, type SidebarPage } from "@/components/layout/AppSidebar";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { RefreshCw, ArrowLeft, Grid3X3, Siren, LayoutDashboard } from "lucide-react";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { RefreshCw, ArrowLeft, History, Cloud, Clock, Calendar, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAlertCount } from "@/hooks/useAlertCount";
 
 type ViewMode = "dashboard" | "grid" | "detail";
+type DetailTab = "current" | "hourly" | "daily" | "history" | "alerts";
+
+const detailTabs: Array<{ id: DetailTab; label: string; icon: typeof Cloud }> = [
+  { id: "current", label: "Agora", icon: Cloud },
+  { id: "hourly", label: "72h", icon: Clock },
+  { id: "daily", label: "15 dias", icon: Calendar },
+  { id: "history", label: "Histórico", icon: History },
+  { id: "alerts", label: "Alertas", icon: Siren },
+];
 
 const Index = () => {
   const [viewMode, setViewMode] = useState<ViewMode>("dashboard");
-  const [activeTab, setActiveTab] = useState<string>("current");
+  const [activeTab, setActiveTab] = useState<DetailTab>("current");
   const [selectedLocation, setSelectedLocation] = useState<Location | null>(locations[0]);
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const { highCount } = useAlertCount();
-  const timeOfDay = useTimeOfDay();
 
-  // Bug fix: keep scroll position from carrying over between views on mobile
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [viewMode, activeTab]);
+    window.scrollTo({ top: 0 });
+  }, [viewMode, activeTab, selectedLocation]);
 
   const handleLocationSelect = (location: Location) => {
     setSelectedLocation(location);
@@ -45,54 +52,41 @@ const Index = () => {
   };
 
   const handleOpenAlerts = () => {
-    // Alerts are global: opening them must not stay filtered by the last location
     setSelectedLocation(null);
     setViewMode("detail");
     setActiveTab("alerts");
   };
 
-  const handleBackToGrid = () => {
-    setViewMode(activeTab === "alerts" ? "dashboard" : "grid");
+  const handleBack = () => {
     setSelectedLocation(null);
-  };
-
-  const handleMenuSelect = (option: MenuOption) => {
-    if (option === "alerts") {
-      handleOpenAlerts();
-    } else {
-      const loc = selectedLocation || locations[0];
-      setSelectedLocation(loc);
-      setActiveTab(option);
-      setViewMode("detail");
-    }
+    setViewMode(activeTab === "alerts" ? "dashboard" : "grid");
   };
 
   const handleRefresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["currentWeather"] });
+    queryClient.invalidateQueries();
+  };
+
+  const goDashboard = () => {
+    setViewMode("dashboard");
+    setSelectedLocation(null);
+  };
+
+  const goGrid = () => {
+    setViewMode("grid");
+    setSelectedLocation(null);
   };
 
   const handleBottomNav = (tab: BottomNavTab) => {
-    if (tab === "dashboard") {
-      setViewMode("dashboard");
-      setSelectedLocation(null);
-    } else if (tab === "grid") {
-      setViewMode("grid");
-      setSelectedLocation(null);
-    } else if (tab === "alerts") {
-      handleOpenAlerts();
-    }
+    if (tab === "dashboard") goDashboard();
+    else if (tab === "grid") goGrid();
+    else handleOpenAlerts();
   };
 
   const handleSidebarSelect = (page: SidebarPage) => {
-    if (page === "dashboard") {
-      setViewMode("dashboard");
-      setSelectedLocation(null);
-    } else if (page === "grid") {
-      setViewMode("grid");
-      setSelectedLocation(null);
-    } else if (page === "alerts") {
-      handleOpenAlerts();
-    } else {
+    if (page === "dashboard") goDashboard();
+    else if (page === "grid") goGrid();
+    else if (page === "alerts") handleOpenAlerts();
+    else {
       const loc = selectedLocation || locations[0];
       setSelectedLocation(loc);
       setActiveTab(page);
@@ -105,7 +99,9 @@ const Index = () => {
       ? "dashboard"
       : viewMode === "grid"
       ? "grid"
-      : (activeTab as SidebarPage);
+      : activeTab === "alerts"
+      ? "alerts"
+      : activeTab;
 
   const currentBottomTab: BottomNavTab =
     viewMode === "dashboard"
@@ -116,15 +112,15 @@ const Index = () => {
       ? "alerts"
       : "grid";
 
-  const renderDetailContent = () => {
-    const effectiveLocation = selectedLocation || locations[0];
+  const effectiveLocation = selectedLocation || locations[0];
 
+  const renderDetailContent = () => {
     switch (activeTab) {
       case "alerts":
         return <AlertsPanel selectedLocation={selectedLocation} />;
       case "current":
         return (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <CurrentWeatherCard location={effectiveLocation} />
             <HourlyForecastCard location={effectiveLocation} />
           </div>
@@ -133,6 +129,8 @@ const Index = () => {
         return <HourlyForecastCard location={effectiveLocation} />;
       case "daily":
         return <DailyForecastCard location={effectiveLocation} />;
+      case "history":
+        return <HistoricalChart location={effectiveLocation} />;
       default:
         return null;
     }
@@ -140,9 +138,7 @@ const Index = () => {
 
   return (
     <SidebarProvider>
-      <div className="min-h-dvh flex w-full bg-background">
-        <div className={`fixed inset-0 weather-gradient-bg time-${timeOfDay} opacity-40 pointer-events-none`} />
-
+      <div className="flex min-h-dvh w-full bg-background">
         {!isMobile && (
           <AppSidebar
             current={currentSidebarPage}
@@ -151,179 +147,125 @@ const Index = () => {
           />
         )}
 
-        <div className="relative z-10 flex-1 flex flex-col min-w-0">
-          <div className="flex items-center gap-1">
-            {!isMobile && <SidebarTrigger className="ml-2 shrink-0" />}
-            <div className="flex-1 min-w-0">
-              <Header onOpenAlerts={handleOpenAlerts} onRefresh={handleRefresh} />
-            </div>
-          </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header onRefresh={handleRefresh} />
 
-          <main className={`w-full px-3 py-3 sm:px-4 sm:py-4 md:container md:px-6 max-w-7xl mx-auto ${isMobile ? "pb-24" : ""}`}>
-          {viewMode === "dashboard" ? (
-            <section className="space-y-4 animate-rise" key="dashboard">
-              <div className="premium-hero p-4 sm:p-6 lg:p-7">
-                <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-                  <div className="max-w-2xl space-y-4">
-                    <span className="premium-pill">
-                      <span className="h-2 w-2 rounded-full bg-primary" />
-                      Monitoramento meteorológico
-                    </span>
-                    <div className="space-y-3">
-                      <h1 className="text-4xl font-black tracking-[-0.06em] text-foreground sm:text-5xl lg:text-6xl">
-                        Painel de clima
-                        <span className="block text-primary">estratégico</span>
-                      </h1>
-                      <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-                        Resumo executivo das condições, alertas e variáveis críticas em uma visão clara, elegante e pronta para decisão.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <Link to="/faq" className="inline-flex items-center rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(212,227,0,0.25)]">
-                        Ver FAQ
-                      </Link>
-                      <Link to="/contato" className="inline-flex items-center rounded-full border border-border/70 bg-background/40 px-4 py-2.5 text-sm font-semibold text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-primary hover:text-primary">
-                        Falar com a equipe
-                      </Link>
-                    </div>
+          <main className={cn("page flex-1", isMobile && "pb-24")}>
+            {viewMode === "dashboard" ? (
+              <NetworkOverview
+                onOpenAlerts={handleOpenAlerts}
+                onOpenLocations={goGrid}
+                onLocationSelect={handleLocationSelect}
+              />
+            ) : viewMode === "grid" ? (
+              <LocationGrid
+                onLocationSelect={handleLocationSelect}
+                selectedLocation={selectedLocation}
+              />
+            ) : (
+              <div className="space-y-4">
+                <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleBack}
+                      className="-ml-2 shrink-0 gap-1.5 px-2"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span className="text-sm">Voltar</span>
+                    </Button>
+
+                    {activeTab !== "alerts" && (
+                      <LocationPicker
+                        selectedLocation={effectiveLocation}
+                        onLocationChange={(loc) => setSelectedLocation(loc)}
+                      />
+                    )}
+                    {activeTab === "alerts" && (
+                      <h1 className="truncate text-lg font-semibold">Alertas</h1>
+                    )}
                   </div>
 
-                  {!isMobile && (
-                    <div className="grid w-full max-w-sm gap-3 sm:grid-cols-2">
-                      <div className="premium-panel p-3">
-                        <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Cobertura</p>
-                        <p className="mt-2 text-2xl font-black tracking-[-0.05em]">{locations.length}</p>
-                        <p className="text-xs text-muted-foreground">locais monitorados</p>
-                      </div>
-                      <div className="premium-panel p-3">
-                        <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Alertas</p>
-                        <p className="mt-2 text-2xl font-black tracking-[-0.05em] text-destructive">{highCount}</p>
-                        <p className="text-xs text-muted-foreground">alta severidade</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="glass-card p-4 sm:p-5">
-                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Visão geral</p>
-                    <h2 className="mt-1 text-2xl font-black tracking-[-0.05em] text-foreground">Resumo operacional</h2>
-                  </div>
-                  {!isMobile && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button size="sm" variant="outline" className="gap-2 transition-all duration-300 hover:-translate-y-0.5" onClick={() => setViewMode("grid")}>
-                        <Grid3X3 className="h-4 w-4" />
-                        <span>Locais</span>
-                      </Button>
-                      <Button size="sm" className="gap-2 transition-all duration-300 hover:-translate-y-0.5" onClick={handleOpenAlerts}>
-                        <Siren className="h-4 w-4" />
-                        <span>Alertas</span>
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                <DashboardSummary
-                  onOpenAlerts={handleOpenAlerts}
-                  onLocationSelect={handleLocationSelect}
-                />
-              </div>
-            </section>
-          ) : viewMode === "grid" ? (
-            <section className="space-y-4 animate-fade-in" key="grid">
-              <div className="glass-card p-5 space-y-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="ghost" className="gap-1 h-11 px-2" onClick={() => setViewMode("dashboard")} aria-label="Voltar ao painel">
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <LayoutDashboard className="h-3.5 w-3.5 hidden sm:block" />
-                  </Button>
-                  <span className="text-sm font-medium">Locais monitorados</span>
-                  <ForecastMenu onSelect={handleMenuSelect} />
-                </div>
-                {!isMobile && (
-                  <div className="flex items-center gap-2">
-                    <Button size="sm" className="gap-2" onClick={handleOpenAlerts}>
-                      <Siren className="h-4 w-4" />
-                      <span>Alertas</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {activeTab !== "alerts" && (
+                      <>
+                        <ExportDataButton location={effectiveLocation} />
+                        <ExportPdfButton location={effectiveLocation} />
+                      </>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleRefresh}
+                      aria-label="Atualizar dados"
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
-                )}
-              </div>
-            </div>
-            <LocationGrid
-              onLocationSelect={handleLocationSelect}
-              selectedLocation={selectedLocation}
-            />
-          </section>
-          ) : (
-             <div className={activeTab === "alerts" ? "animate-fade-in" : "glass-card p-4 sm:p-5 animate-fade-in"} key="detail">
-              <div className="flex items-center gap-2 mb-4">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBackToGrid}
-                  className="gap-1.5 h-9 px-3 shrink-0"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span className="text-xs">Voltar</span>
-                </Button>
-
-                {selectedLocation && activeTab !== "alerts" && (
-                  <LocationPicker
-                    selectedLocation={selectedLocation}
-                    onLocationChange={(loc) => setSelectedLocation(loc)}
-                  />
-                )}
-
-                <div className="flex items-center gap-1 ml-auto shrink-0">
-                  {selectedLocation && activeTab !== "alerts" && (
-                    <>
-                      <ExportDataButton location={selectedLocation} />
-                      <ExportPdfButton location={selectedLocation} />
-                    </>
-                  )}
-                  <Button variant="ghost" size="icon" onClick={handleRefresh} className="h-11 w-11" aria-label="Atualizar dados">
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </Button>
                 </div>
-              </div>
 
-              {renderDetailContent()}
-            </div>
-          )}
+                {activeTab !== "alerts" && (
+                  <nav aria-label="Seções do local" className="scrollbar-hide -mx-1 overflow-x-auto">
+                    <div className="flex min-w-max items-center gap-1 px-1" role="tablist">
+                      {detailTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={cn(
+                              "inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-sm transition-colors",
+                              isActive
+                                ? "bg-surface-2 font-medium text-foreground"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </nav>
+                )}
+
+                <div role="tabpanel">{renderDetailContent()}</div>
+              </div>
+            )}
           </main>
 
-        {/* Bottom Nav for Mobile */}
-        {isMobile && (
-          <BottomNav
-            activeTab={currentBottomTab}
-            onTabChange={handleBottomNav}
-            alertCount={highCount}
-          />
-        )}
+          {isMobile && (
+            <BottomNav
+              activeTab={currentBottomTab}
+              onTabChange={handleBottomNav}
+              alertCount={highCount}
+            />
+          )}
 
-        {/* Footer - hidden on mobile (bottom nav replaces it) */}
-        {!isMobile && (
-          <footer className="border-t border-border/20 mt-8 py-4">
-            <div className="container px-4 text-center text-[10px] text-muted-foreground">
-              <Link to="/" className="hover:text-primary">Início</Link>
-              {" • "}
-              <Link to="/faq" className="hover:text-primary">FAQ</Link>
-              {" • "}
-              <Link to="/contato" className="hover:text-primary">Contato</Link>
-              {" • "}
-              <Link to="/politica-de-privacidade" className="hover:text-primary">Privacidade</Link>
-              {" • "}
-              <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="hover:text-primary">Open-Meteo</a>
-              {" • "}
-              <a href="https://www.grupoavanco.com.br" target="_blank" rel="noreferrer" className="hover:text-primary">Grupo Avanço</a>
-              {" • "}{new Date().getFullYear()}
-            </div>
-          </footer>
-        )}
+          {!isMobile && (
+            <footer className="mt-8 border-t border-border py-4">
+              <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 text-xs text-subtle">
+                <Link to="/" className="transition-colors hover:text-foreground">Início</Link>
+                <span aria-hidden="true">·</span>
+                <Link to="/faq" className="transition-colors hover:text-foreground">FAQ</Link>
+                <span aria-hidden="true">·</span>
+                <Link to="/contato" className="transition-colors hover:text-foreground">Contato</Link>
+                <span aria-hidden="true">·</span>
+                <Link to="/politica-de-privacidade" className="transition-colors hover:text-foreground">Privacidade</Link>
+                <span aria-hidden="true">·</span>
+                <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="transition-colors hover:text-foreground">
+                  Open-Meteo
+                </a>
+                <span aria-hidden="true">·</span>
+                <span className="numeric">{new Date().getFullYear()}</span>
+              </div>
+            </footer>
+          )}
         </div>
       </div>
     </SidebarProvider>
