@@ -439,6 +439,114 @@ const buildForecastUrl = (location: Location): string => {
   return url.toString();
 };
 
+const buildForecastBatchUrl = (locations: Location[]): string => {
+  const url = new URL(FORECAST_URL);
+  url.searchParams.set("latitude", locations.map((l) => l.latitude.toFixed(4)).join(","));
+  url.searchParams.set("longitude", locations.map((l) => l.longitude.toFixed(4)).join(","));
+  url.searchParams.set(
+    "current",
+    [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "apparent_temperature",
+      "is_day",
+      "precipitation",
+      "weather_code",
+      "surface_pressure",
+      "wind_speed_10m",
+      "wind_direction_10m",
+    ].join(","),
+  );
+  url.searchParams.set(
+    "hourly",
+    [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "precipitation",
+      "weather_code",
+      "wind_speed_10m",
+      "wind_direction_10m",
+      "is_day",
+    ].join(","),
+  );
+  url.searchParams.set(
+    "daily",
+    [
+      "weather_code",
+      "temperature_2m_max",
+      "temperature_2m_min",
+      "precipitation_probability_max",
+      "precipitation_sum",
+      "wind_speed_10m_max",
+      "wind_direction_10m_dominant",
+      "sunrise",
+      "sunset",
+    ].join(","),
+  );
+  url.searchParams.set("timezone", "auto");
+  url.searchParams.set("forecast_days", "16");
+  url.searchParams.set("temperature_unit", "celsius");
+  url.searchParams.set("wind_speed_unit", "kmh");
+  url.searchParams.set("precipitation_unit", "mm");
+  return url.toString();
+};
+
+const chunkArray = <T,>(items: T[], size: number): T[][] => {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+};
+
+const FORECAST_BATCH_CACHE_KEY = `${CACHE_PREFIX}forecast-batch`;
+
+const fetchForecastBatchUncached = async (locations: Location[]): Promise<OpenMeteoForecast[]> => {
+  const chunks = chunkArray(locations, 25);
+  const collected: OpenMeteoForecast[] = [];
+  for (const chunk of chunks) {
+    const url = buildForecastBatchUrl(chunk);
+    const payload = (await requestJson(url, "current")) as unknown;
+    const arr = Array.isArray(payload) ? payload : [payload];
+    collected.push(...(arr as OpenMeteoForecast[]));
+  }
+  if (collected.length !== locations.length) {
+    throw new ApiInvalidResponseError("Resposta em lote incompleta do provedor.", "current");
+  }
+  return collected;
+};
+
+export const getForecastBatch = async (locations: Location[]): Promise<OpenMeteoForecast[]> => {
+  const cached = readCache(FORECAST_BATCH_CACHE_KEY);
+  if (cached && Date.now() - Date.parse(cached.savedAt) < FORECAST_CACHE_TTL_MS) {
+    return cached.data as OpenMeteoForecast[];
+  }
+
+  let pending = inFlightRequests.get(FORECAST_BATCH_CACHE_KEY);
+  if (!pending) {
+    pending = fetchForecastBatchUncached(locations)
+      .then((data) => {
+        writeCache(FORECAST_BATCH_CACHE_KEY, data);
+        return data;
+      })
+      .catch((error) => {
+        throw error;
+      });
+    inFlightRequests.set(FORECAST_BATCH_CACHE_KEY, pending);
+  }
+
+  try {
+    return await pending;
+  } catch (error) {
+    if (cached) {
+      return { ...(cached.data as OpenMeteoForecast[]), __cachedAt: cached.savedAt } as unknown as OpenMeteoForecast[];
+    }
+    throw error;
+  } finally {
+    if (inFlightRequests.get(FORECAST_BATCH_CACHE_KEY) === pending) {
+      inFlightRequests.delete(FORECAST_BATCH_CACHE_KEY);
+    }
+  }
+};
+
 const buildArchiveUrl = (location: Location, fromDate: string, toDate: string): string => {
   const url = new URL(ARCHIVE_URL);
   url.searchParams.set("latitude", location.latitude.toFixed(4));
@@ -594,7 +702,7 @@ const aggregateByDate = (times: string[], values?: NullableNumber[]) => {
   return byDate;
 };
 
-const mapCurrentWeather = (response: OpenMeteoForecast, location: Location): CurrentWeather => {
+export const mapCurrentWeather = (response: OpenMeteoForecast, location: Location): CurrentWeather => {
   const current = requireCurrent(response);
   return {
     id: location.climaTempoCod,
@@ -616,7 +724,7 @@ const mapCurrentWeather = (response: OpenMeteoForecast, location: Location): Cur
   };
 };
 
-const mapHourlyForecast = (response: OpenMeteoForecast, location: Location): HourlyForecast => {
+export const mapHourlyForecast = (response: OpenMeteoForecast, location: Location): HourlyForecast => {
   const hourly = requireHourly(response);
   const times = hourly.time ?? [];
   const currentKey = (response.current?.time ?? "").slice(0, 13);
@@ -662,7 +770,7 @@ const mapHourlyForecast = (response: OpenMeteoForecast, location: Location): Hou
   };
 };
 
-const mapDailyForecast = (response: OpenMeteoForecast, location: Location): DailyForecast => {
+export const mapDailyForecast = (response: OpenMeteoForecast, location: Location): DailyForecast => {
   const daily = requireDaily(response, "days15");
   const hourly = response.hourly;
   const times = daily.time ?? [];
@@ -777,6 +885,13 @@ export const getCurrentWeather = async (locationCode: number): Promise<CurrentWe
   const location = ensureLocation(locationCode, "current");
   const response = await getForecastResponse(location, "current");
   return mapCurrentWeather(response, location);
+};
+
+export const getCurrentWeatherBatch = async (
+  locations: Location[],
+): Promise<CurrentWeather[]> => {
+  const responses = await getForecastBatch(locations);
+  return locations.map((location, index) => mapCurrentWeather(responses[index], location));
 };
 
 export const get72HourForecast = async (locationCode: number): Promise<HourlyForecast> => {

@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Pill, SectionHeader, Surface, Toolbar } from "@/components/ui/surface";
 import { MapPin, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useQueryClient, useIsFetching } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useIsFetching } from "@tanstack/react-query";
+import { getCurrentWeatherBatch } from "@/services/openmeteo";
 
 interface LocationGridProps {
   onLocationSelect: (location: Location) => void;
@@ -17,14 +18,28 @@ export const LocationGrid = ({ onLocationSelect, selectedLocation }: LocationGri
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const isFetching = useIsFetching({ queryKey: ["currentWeather"] });
+  const isFetchingCurrent = useIsFetching({ queryKey: ["currentWeather"] });
+  const isFetchingBatch = useIsFetching({ queryKey: ["currentWeatherBatch"] });
+  const isCurrentlyFetching = isFetchingCurrent > 0 || isFetchingBatch > 0;
 
-  const states = getAllStates();
-  const isCurrentlyFetching = isFetching > 0;
+  const { data: weatherByCode } = useQuery({
+    queryKey: ["currentWeatherBatch"],
+    queryFn: async () => {
+      const responses = await getCurrentWeatherBatch(locations);
+      const map = new Map<number, (typeof responses)[number]>();
+      locations.forEach((loc, index) => map.set(loc.climaTempoCod, responses[index]));
+      return map;
+    },
+    staleTime: 60 * 60 * 1000,
+    retry: 1,
+  });
 
   const handleRefresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["currentWeather"] });
+    void queryClient.invalidateQueries({ queryKey: ["currentWeatherBatch"] });
   };
+
+  const states = getAllStates();
 
   const filteredLocations = useMemo(() => {
     return locations.filter((loc) => {
@@ -109,6 +124,8 @@ export const LocationGrid = ({ onLocationSelect, selectedLocation }: LocationGri
               location={location}
               onClick={() => onLocationSelect(location)}
               isSelected={selectedLocation?.climaTempoCod === location.climaTempoCod}
+              weather={weatherByCode?.get(location.climaTempoCod)}
+              isLoading={weatherByCode === undefined}
             />
           ))}
         </div>

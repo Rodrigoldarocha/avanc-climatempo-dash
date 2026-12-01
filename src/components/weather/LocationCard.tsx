@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentWeather } from "@/services/openmeteo";
+import type { CurrentWeather } from "@/services/openmeteo";
 import { WeatherIcon } from "./WeatherIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Location } from "@/data/locations";
@@ -10,16 +11,28 @@ interface LocationCardProps {
   location: Location;
   onClick: () => void;
   isSelected?: boolean;
+  weather?: CurrentWeather;
+  isLoading?: boolean;
 }
 
-export const LocationCard = ({ location, onClick, isSelected }: LocationCardProps) => {
-  const { data, isLoading, error } = useQuery({
+export const LocationCard = ({ location, onClick, isSelected, weather: externalWeather, isLoading: externalLoading }: LocationCardProps) => {
+  const useExternal = externalWeather !== undefined || externalLoading !== undefined;
+  const { data: internalData, isLoading: internalLoading, error: internalError } = useQuery({
     queryKey: ["currentWeather", location.climaTempoCod],
     queryFn: () => getCurrentWeather(location.climaTempoCod),
     refetchInterval: 60 * 60 * 1000,
     retry: 1,
     staleTime: 60 * 60 * 1000,
+    enabled: !useExternal,
   });
+
+  const data = useExternal
+    ? externalWeather
+      ? { data: externalWeather }
+      : undefined
+    : internalData;
+  const isLoading = useExternal ? (externalLoading ?? false) : internalLoading;
+  const error = useExternal ? (externalWeather ? null : new Error("no-data")) : internalError;
 
   const weather = data?.data;
   const hasError = Boolean(error) || !weather;

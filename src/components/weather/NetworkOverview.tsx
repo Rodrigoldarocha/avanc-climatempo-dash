@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { runWithConcurrency } from "@/lib/alerts";
 import { format, parseISO } from "date-fns";
 import { locations, getAllStates, type Location } from "@/data/locations";
-import { getCurrentWeather } from "@/services/openmeteo";
+import { getCurrentWeatherBatch } from "@/services/openmeteo";
 import { useAlertCount } from "@/hooks/useAlertCount";
 import { useAlerts } from "@/hooks/useAlerts";
 import { useApiStatus } from "@/hooks/useApiStatus";
@@ -62,10 +61,10 @@ export const NetworkOverview = ({
   const { data: weatherData, isLoading: isLoadingWeather, dataUpdatedAt } = useQuery({
     queryKey: ["networkWeather"],
     queryFn: async () => {
-      const results = await runWithConcurrency(locations, 4, (loc) => getCurrentWeather(loc.climaTempoCod));
+      const responses = await getCurrentWeatherBatch(locations);
       return locations
-        .map((loc, index) => ({ location: loc, weather: results[index] }))
-        .filter((entry): entry is { location: Location; weather: NonNullable<typeof results[number]> } => Boolean(entry.weather?.data));
+        .map((loc, index) => ({ location: loc, weather: responses[index] }))
+        .filter((entry): entry is { location: Location; weather: NonNullable<typeof responses[number]> } => Boolean(entry.weather?.data));
     },
     staleTime: 60 * 60 * 1000,
     retry: 1,

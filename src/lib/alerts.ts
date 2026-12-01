@@ -83,17 +83,11 @@ export const runWithConcurrency = async <T, R>(
   return results;
 };
 
-export const buildAlertsForLocation = async (location: Location): Promise<WeatherAlert[]> => {
-  // A failure in a single location must not break the whole alert list
-  const [dailyRes, hourlyRes] = await Promise.allSettled([
-    get15DayForecast(location.climaTempoCod),
-    get72HourForecast(location.climaTempoCod),
-  ]);
-  const daily: Pick<DailyForecast, "data"> =
-    dailyRes.status === "fulfilled" ? dailyRes.value : { data: [] };
-  const hourly: Pick<HourlyForecast, "data"> =
-    hourlyRes.status === "fulfilled" ? hourlyRes.value : { data: [] };
-
+export const buildAlertsForLocationData = (
+  location: Location,
+  daily: Pick<DailyForecast, "data">,
+  hourly: Pick<HourlyForecast, "data">,
+): WeatherAlert[] => {
   const now = new Date();
   // Daily entries are dated at midnight, so today's alerts must not be discarded
   const minDate = new Date(now);
@@ -178,4 +172,16 @@ export const buildAlertsForLocation = async (location: Location): Promise<Weathe
   });
 
   return Array.from(byKey.values());
+};
+
+export const buildAlertsForLocation = async (location: Location): Promise<WeatherAlert[]> => {
+  const [dailyRes, hourlyRes] = await Promise.allSettled([
+    get15DayForecast(location.climaTempoCod),
+    get72HourForecast(location.climaTempoCod),
+  ]);
+  const daily: Pick<DailyForecast, "data"> =
+    dailyRes.status === "fulfilled" ? dailyRes.value : { data: [] };
+  const hourly: Pick<HourlyForecast, "data"> =
+    hourlyRes.status === "fulfilled" ? hourlyRes.value : { data: [] };
+  return buildAlertsForLocationData(location, daily, hourly);
 };
